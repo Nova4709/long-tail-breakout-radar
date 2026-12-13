@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { RadarPool } from "@/lib/types";
 import { TIER_COLOR, age, compact, price, usd } from "@/lib/format";
 import { Change, FlowBar, TierPill, TokenAvatar } from "./ui";
+import Attribution from "./Attribution";
 
 type TierF = "all" | "breakout" | "heating" | "fresh";
 type LiqF = "all" | "micro" | "mid" | "deep";
@@ -68,6 +69,7 @@ export default function Scanner(props: {
           <div>
             <div className="text-sm font-semibold text-white">Live Breakout Scanner</div>
             <div className="text-[11px] text-zinc-500">{rows.length} pools match · click a row to open the deep-dive inspector</div>
+            <Attribution className="block" />
           </div>
           <label className="flex items-center gap-2 text-xs text-zinc-500">
             Sort
@@ -161,6 +163,9 @@ export default function Scanner(props: {
                           <span className={"rounded border px-1.5 py-px font-mono " + (p.ageHours !== null && p.ageHours < 48 ? "border-rose-500/30 bg-rose-500/10 text-rose-300" : "border-white/10 text-zinc-500")}>
                             {age(p.ageHours)}
                           </span>
+                        </div>
+                        <div className="mt-1 max-w-[260px] truncate text-[11px] text-zinc-400" title={p.insight.insightHeadline}>
+                          {p.insight.insightSnippet}
                         </div>
                       </div>
                     </div>

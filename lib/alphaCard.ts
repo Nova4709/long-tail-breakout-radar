@@ -194,15 +194,18 @@ export function drawAlphaCard(canvas: HTMLCanvasElement, p: RadarPool, sparkline
 
   // footer
   ctx.strokeStyle = "rgba(255,255,255,0.08)";
-  ctx.beginPath(); ctx.moveTo(64, 560.5); ctx.lineTo(W - 64, 560.5); ctx.stroke();
-  ctx.font = `600 17px ${MONO}`;
+  ctx.beginPath(); ctx.moveTo(64, 556.5); ctx.lineTo(W - 64, 556.5); ctx.stroke();
+  ctx.font = `600 15px ${MONO}`;
   ctx.fillStyle = "#a1a1aa";
-  ctx.fillText("Long-Tail Breakout Radar · Solana × CoinGecko API", 64, 584);
+  ctx.fillText("Data: CoinGecko API / GeckoTerminal · Score by Long-Tail Breakout Radar", 64, 578);
   ctx.textAlign = "right";
   ctx.fillStyle = "#52525b";
-  ctx.font = `500 15px ${MONO}`;
-  ctx.fillText(`pool ${p.address.slice(0, 6)}…${p.address.slice(-6)}  ·  NFA`, W - 64, 584);
+  ctx.font = `500 14px ${MONO}`;
+  ctx.fillText(`pool ${p.address.slice(0, 6)}…${p.address.slice(-6)}  ·  NFA`, W - 64, 578);
   ctx.textAlign = "left";
+  ctx.font = `500 12.5px ${SANS}`;
+  ctx.fillStyle = "#71717a";
+  ctx.fillText("Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.", 64, 598);
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

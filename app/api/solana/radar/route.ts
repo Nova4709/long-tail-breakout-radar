@@ -18,6 +18,7 @@ export async function GET() {
         cached: false,
         network: "solana",
         summary: { poolsScanned: 0, breakouts: 0, heating: 0, freshPools: 0, topVelocity: null, totalVolume24h: 0, totalLiquidity: 0, avgScore: 0 },
+        briefing: { headline: "Radar temporarily unavailable — retrying shortly.", points: [], leadingDex: null, freshHeating: 0, avgTurnover: 0, strongestBuyer: null },
         dexDistribution: [],
         warnings: ["Radar temporarily unavailable: " + (err instanceof Error ? err.message : "unknown error")],
         pools: [],

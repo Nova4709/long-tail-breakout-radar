@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Candle, PoolDetailResponse, RadarPool } from "@/lib/types";
+import type { Candle, PoolDetailResponse, RadarPool, TokenInfo } from "@/lib/types";
 import { TIER_COLOR, age, compact, pct, price, shortAddr, usd } from "@/lib/format";
 import { drawAlphaCard } from "@/lib/alphaCard";
 import { Change, FlowBar, TierPill, TokenAvatar } from "./ui";
 import PriceChart from "./PriceChart";
+import Attribution, { SCORE_DISCLAIMER } from "./Attribution";
 
 const FACTORS: { key: keyof RadarPool["scores"]; label: string; weight: string; color: string; hint: string }[] = [
   { key: "velocity", label: "Velocity", weight: "32%", color: "#f59e0b", hint: "24h Vol/Liq turnover + 1h acceleration" },
@@ -17,6 +18,7 @@ const FACTORS: { key: keyof RadarPool["scores"]; label: string; weight: string; 
 export default function Inspector({ pool: initial, onClose }: { pool: RadarPool; onClose: () => void }) {
   const [pool, setPool] = useState<RadarPool>(initial);
   const [candles, setCandles] = useState<Candle[]>([]);
+  const [token, setToken] = useState<TokenInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [warn, setWarn] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -25,6 +27,7 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
   useEffect(() => {
     setPool(initial);
     setCandles([]);
+    setToken(null);
     setLoading(true);
     setWarn(null);
     const ctrl = new AbortController();
@@ -33,6 +36,7 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
       .then((d) => {
         if (d.pool) setPool(d.pool);
         setCandles(d.candles ?? []);
+        setToken(d.token ?? null);
         if (d.warnings?.length) setWarn(d.warnings.join(" · "));
       })
       .catch(() => {
@@ -127,6 +131,21 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
         <div className="space-y-5 p-5">
           {warn && <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{warn}</div>}
 
+          {/* why it's breaking out */}
+          <section className="card relative overflow-hidden p-4">
+            <div className="absolute inset-y-0 left-0 w-1" style={{ background: TIER_COLOR[pool.tier] }} />
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]" style={{ color: TIER_COLOR[pool.tier] }}>
+              Why it&apos;s {pool.tier === "BREAKOUT" ? "breaking out" : pool.tier === "HEATING" ? "heating up" : pool.tier === "WATCH" ? "on watch" : "cooling"}
+            </div>
+            <h3 className="mt-1.5 text-[15px] font-semibold leading-snug text-white">{pool.insight.insightHeadline}</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-zinc-300">{pool.insight.insightSummary}</p>
+            <div className="mt-3 flex gap-2 rounded-lg border border-amber-500/20 bg-amber-500/[0.07] px-3 py-2 text-[12px] text-amber-100/90">
+              <span className="font-mono font-semibold text-amber-300">Risk</span>
+              <span>{pool.insight.riskNote}</span>
+            </div>
+            <div className="mt-2 text-[10px] text-zinc-600">Auto-generated from live pool metrics (velocity, buyer flow, 5m/1h/6h/24h acceleration, pool age, liquidity depth).</div>
+          </section>
+
           {/* price + chart */}
           <section className="card p-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -189,7 +208,12 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
                 <div className="text-sm text-zinc-200">{usd(pool.volume.h1)}</div>
               </div>
             </div>
+            <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-snug text-zinc-400">
+              ⓘ {SCORE_DISCLAIMER} Score inputs: <Attribution className="!text-zinc-400" />.
+            </div>
           </section>
+
+          <TokenSafety token={token} loading={loading} baseSymbol={pool.baseSymbol} />
 
           {/* flow */}
           <section className="card p-4">
@@ -237,6 +261,8 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
             <canvas ref={canvasRef} className="mt-3 aspect-[1200/630] w-full rounded-lg border border-white/[0.08]" />
           </section>
 
+          <div className="text-center"><Attribution /></div>
+
           {/* links */}
           <section className="grid grid-cols-2 gap-2 pb-6 sm:grid-cols-3">
             <a className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-center text-xs text-zinc-300 transition hover:border-white/20" href={`https://www.geckoterminal.com/solana/pools/${pool.address}`} target="_blank" rel="noopener noreferrer">
@@ -254,5 +280,91 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
         </div>
       </aside>
     </div>
+  );
+}
+
+function yesNo(v: string | null): { label: string; good: boolean | null } {
+  if (!v) return { label: "—", good: null };
+  const x = v.toLowerCase();
+  if (x === "no" || x === "false" || x === "revoked") return { label: "Revoked", good: true };
+  if (x === "yes" || x === "true") return { label: "Active", good: false };
+  return { label: v, good: null };
+}
+
+function TokenSafety({ token, loading, baseSymbol }: { token: TokenInfo | null; loading: boolean; baseSymbol: string }) {
+  if (loading) return <div className="skeleton h-40 w-full rounded-2xl" />;
+  if (!token)
+    return (
+      <section className="card p-4 text-xs text-zinc-500">
+        <div className="text-sm font-semibold text-white">Token Safety &amp; Fundamentals</div>
+        <div className="mt-2">Token info for {"$" + baseSymbol} isn&apos;t available from the API right now.</div>
+      </section>
+    );
+  const mint = yesNo(token.mintAuthority);
+  const freeze = yesNo(token.freezeAuthority);
+  const honeypot = token.isHoneypot ? token.isHoneypot.toLowerCase() : null;
+  const gt = token.gtScore;
+  const gtColor = gt === null ? "#71717a" : gt >= 70 ? "#10b981" : gt >= 40 ? "#f59e0b" : "#f43f5e";
+  const cells: { label: string; value: string; color?: string }[] = [
+    { label: "Holders", value: token.holdersCount !== null ? compact(token.holdersCount) : "—" },
+    { label: "Top 10 hold", value: token.top10HolderPct !== null ? token.top10HolderPct.toFixed(1) + "%" : "—", color: token.top10HolderPct !== null && token.top10HolderPct > 50 ? "#fb7185" : undefined },
+    { label: "Mint authority", value: mint.label, color: mint.good === null ? undefined : mint.good ? "#34d399" : "#fb7185" },
+    { label: "Freeze authority", value: freeze.label, color: freeze.good === null ? undefined : freeze.good ? "#34d399" : "#fb7185" },
+    { label: "FDV", value: usd(token.fdvUsd) },
+    { label: "Market cap", value: usd(token.marketCapUsd) },
+  ];
+  if (honeypot && honeypot !== "unknown") cells.push({ label: "Honeypot", value: honeypot === "no" ? "No" : honeypot === "yes" ? "Yes" : honeypot, color: honeypot === "no" ? "#34d399" : "#fb7185" });
+  if (token.developerHoldingPct !== null) cells.push({ label: "Dev holding", value: token.developerHoldingPct.toFixed(2) + "%" });
+  const socials: { label: string; href: string }[] = [
+    ...token.websites.map((w) => ({ label: w.replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 28), href: w })),
+    ...(token.twitter ? [{ label: "@" + token.twitter, href: "https://x.com/" + token.twitter }] : []),
+    ...(token.telegram ? [{ label: "Telegram", href: "https://t.me/" + token.telegram }] : []),
+    ...(token.discord && /^https?:/.test(token.discord) ? [{ label: "Discord", href: token.discord }] : []),
+    ...(token.coingeckoCoinId ? [{ label: "CoinGecko page", href: "https://www.coingecko.com/en/coins/" + token.coingeckoCoinId }] : []),
+  ];
+  return (
+    <section className="card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-sm font-semibold text-white">Token Safety &amp; Fundamentals</div>
+          <div className="text-[11px] text-zinc-500">
+            {token.name ?? baseSymbol} · SPL token <span className="font-mono">{shortAddr(token.address)}</span>
+            {token.gtVerified ? <span className="ml-1.5 rounded border border-emerald-500/30 px-1 text-emerald-300">GT verified</span> : null}
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="text-[10px] uppercase tracking-wider text-zinc-500">GT Score</div>
+          <div className="font-mono text-2xl font-bold tabular-nums" style={{ color: gtColor }}>{gt !== null ? gt.toFixed(0) : "—"}</div>
+        </div>
+      </div>
+      {token.gtScoreDetails && (
+        <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
+          {Object.entries(token.gtScoreDetails).map(([k, v]) => (
+            <span key={k} className="rounded border border-white/[0.07] bg-white/[0.02] px-1.5 py-0.5 text-zinc-400">
+              {k} <span className="text-zinc-200">{Math.round(v)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums sm:grid-cols-4">
+        {cells.map((c) => (
+          <div key={c.label} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
+            <div className="text-zinc-500">{c.label}</div>
+            <div className="text-sm" style={{ color: c.color ?? "#e4e4e7" }}>{c.value}</div>
+          </div>
+        ))}
+      </div>
+      {token.description && <p className="mt-3 line-clamp-3 text-[12px] leading-relaxed text-zinc-400">{token.description}</p>}
+      {socials.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {socials.map((s) => (
+            <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-md border border-white/[0.08] px-2 py-1 text-[11px] text-zinc-300 transition hover:border-white/25">
+              {s.label} ↗
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 text-[10px] text-zinc-600">GT Score, holders and authority flags as reported by the GeckoTerminal / CoinGecko onchain token info endpoint. Missing fields are shown as “—”.</div>
+    </section>
   );
 }

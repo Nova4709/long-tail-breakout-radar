@@ -42,6 +42,53 @@ export interface RadarPool {
   score: number;
   tier: Tier;
   sources: string[];
+  insight: PoolInsight;
+}
+
+export interface PoolInsight {
+  /** Plain-English "why it's breaking out" headline, synthesized from live metrics */
+  insightHeadline: string;
+  /** 1-3 sentence explanation of the drivers */
+  insightSummary: string;
+  /** The single most relevant risk caution */
+  riskNote: string;
+  /** Short 1-line driver for tables/cards */
+  insightSnippet: string;
+}
+
+export interface Briefing {
+  headline: string;
+  points: string[];
+  leadingDex: { name: string; count: number } | null;
+  freshHeating: number;
+  avgTurnover: number;
+  strongestBuyer: { address: string; symbol: string; buyerShare: number } | null;
+}
+
+export interface TokenInfo {
+  address: string;
+  name: string | null;
+  symbol: string | null;
+  imageUrl: string | null;
+  gtScore: number | null;
+  gtScoreDetails: Record<string, number> | null;
+  gtVerified: boolean | null;
+  holdersCount: number | null;
+  top10HolderPct: number | null;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  isHoneypot: string | null;
+  developerHoldingPct: number | null;
+  fdvUsd: number | null;
+  marketCapUsd: number | null;
+  totalSupply: number | null;
+  coingeckoCoinId: string | null;
+  description: string | null;
+  categories: string[];
+  websites: string[];
+  twitter: string | null;
+  telegram: string | null;
+  discord: string | null;
 }
 
 export interface RadarResponse {
@@ -59,6 +106,7 @@ export interface RadarResponse {
     totalLiquidity: number;
     avgScore: number;
   };
+  briefing: Briefing;
   dexDistribution: { dexId: string; dexName: string; count: number; volume24h: number }[];
   warnings: string[];
   pools: RadarPool[];
@@ -77,6 +125,7 @@ export interface PoolDetailResponse {
   generatedAt: string;
   pool: RadarPool | null;
   candles: Candle[];
+  token: TokenInfo | null;
   warnings: string[];
 }
 
@@ -141,4 +190,11 @@ export interface RawPoolSingle {
 
 export interface RawOhlcv {
   data: { attributes: { ohlcv_list: [number, number, number, number, number, number][] } };
+}
+
+export interface RawTokenInfo {
+  data: {
+    id: string;
+    attributes: Record<string, unknown>;
+  };
 }

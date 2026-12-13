@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { onchainGet } from "@/lib/gecko";
 import { normalizePool } from "@/lib/score";
+import { fetchTokenInfo } from "@/lib/token";
 import type { Candle, PoolDetailResponse, RawOhlcv, RawPoolSingle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +38,18 @@ export async function GET(_req: Request, ctx: { params: Promise<{ address: strin
     warnings.push("OHLCV candles unavailable");
   }
 
-  const body: PoolDetailResponse = { generatedAt: new Date().toISOString(), pool, candles, warnings };
+  let token: PoolDetailResponse["token"] = null;
+  if (pool?.baseAddress && ADDR.test(pool.baseAddress)) {
+    try {
+      const t = await fetchTokenInfo(pool.baseAddress);
+      token = t.token;
+      warnings.push(...t.warnings);
+    } catch {
+      warnings.push("Token safety info unavailable");
+    }
+  }
+
+  const body: PoolDetailResponse = { generatedAt: new Date().toISOString(), pool, candles, token, warnings };
   return NextResponse.json(body, {
     status: pool || candles.length ? 200 : 502,
     headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" },

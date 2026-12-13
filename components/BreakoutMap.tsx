@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import type { RadarPool } from "@/lib/types";
 import { TIER_COLOR, age, pct, price, usd } from "@/lib/format";
 import { TierPill } from "./ui";
+import Attribution from "./Attribution";
 
 const W = 1000;
 const H = 400;
@@ -51,6 +52,7 @@ export default function BreakoutMap(props: {
         <div>
           <div className="text-sm font-semibold text-white">Breakout Map</div>
           <div className="text-[11px] text-zinc-500">Liquidity (log) × Breakout Score · bubble = 24h volume · click to inspect</div>
+          <Attribution className="block" />
         </div>
         <div className="flex flex-wrap gap-3 font-mono text-[10px] text-zinc-500">
           {Object.entries(TIER_COLOR).map(([k, c]) => (
@@ -123,6 +125,7 @@ export default function BreakoutMap(props: {
               <span className="text-zinc-500">Velocity</span><span className="text-right text-amber-300">{tip.p.velocity.toFixed(2)}x</span>
               <span className="text-zinc-500">1h Buys</span><span className="text-right text-zinc-200">{Math.round(tip.p.buyRatio1h * 100)}%</span>
             </div>
+            <div className="mt-2 border-t border-white/[0.06] pt-2 text-[11px] leading-snug text-zinc-300">{tip.p.insight.insightSnippet}</div>
           </div>
         )}
       </div>

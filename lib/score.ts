@@ -1,3 +1,4 @@
+import { generateInsight } from "./insight";
 import type { Frame, RadarPool, RawIncluded, RawPool, SubScores, Tier, TxnWindow } from "./types";
 
 /*
@@ -121,7 +122,7 @@ export function normalizePool(raw: RawPool, included: RawIncluded[] = [], source
   const fdvUsd = numOrNull(a.fdv_usd);
   const s = scorePool({ liquidityUsd, fdvUsd, volume, change, txns, ageHours });
 
-  return {
+  const pool: Omit<RadarPool, "insight"> = {
     address: a.address,
     name: a.name,
     baseSymbol: base?.attributes.symbol || nameBase || "?",
@@ -143,6 +144,7 @@ export function normalizePool(raw: RawPool, included: RawIncluded[] = [], source
     ...s,
     sources: [source],
   };
+  return { ...pool, insight: generateInsight(pool) };
 }
 
 export function prettyDex(id: string): string {

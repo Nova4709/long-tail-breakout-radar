@@ -1,6 +1,7 @@
 import "server-only";
 import { activeSource, onchainGet } from "./gecko";
 import { normalizePool } from "./score";
+import { buildBriefing } from "./insight";
 import type { RadarPool, RadarResponse, RawPoolList } from "./types";
 
 const INCLUDE = "include=base_token,quote_token,dex";
@@ -74,6 +75,7 @@ export async function buildRadar(): Promise<RadarResponse> {
       totalLiquidity: pools.reduce((s, p) => s + p.liquidityUsd, 0),
       avgScore: pools.length ? Math.round((pools.reduce((s, p) => s + p.score, 0) / pools.length) * 10) / 10 : 0,
     },
+    briefing: buildBriefing(pools),
     dexDistribution: [...dexMap.values()].sort((a, b) => b.count - a.count),
     warnings,
     pools,

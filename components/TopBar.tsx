@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RadarPool, SearchResponse } from "@/lib/types";
 import { price, usd } from "@/lib/format";
 import { TierPill, TokenAvatar } from "./ui";
+import Attribution from "./Attribution";
 
 export default function TopBar(props: {
   loading: boolean;
@@ -70,7 +71,7 @@ export default function TopBar(props: {
               LONG-TAIL BREAKOUT RADAR
             </div>
             <div className="truncate text-[11px] text-zinc-500">
-              Powered by CoinGecko Onchain API · Solana <span className="text-zinc-600">({srcLabel})</span>
+              Solana · <Attribution compact /> <span className="text-zinc-600">({srcLabel})</span>
             </div>
           </div>
         </div>

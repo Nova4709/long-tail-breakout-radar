@@ -8,6 +8,8 @@ import BreakoutMap from "./BreakoutMap";
 import Scanner from "./Scanner";
 import Inspector from "./Inspector";
 import DexMix from "./DexMix";
+import Briefing, { diffRadar, type RefreshDelta } from "./Briefing";
+import Attribution from "./Attribution";
 
 const REFRESH_S = 60;
 
@@ -18,7 +20,9 @@ export default function Radar() {
   const [countdown, setCountdown] = useState(REFRESH_S);
   const [selected, setSelected] = useState<RadarPool | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const [delta, setDelta] = useState<RefreshDelta | null>(null);
   const busy = useRef(false);
+  const last = useRef<RadarResponse | null>(null);
 
   const load = useCallback(async () => {
     if (busy.current) return;
@@ -29,6 +33,10 @@ export default function Radar() {
       const json = (await res.json()) as RadarResponse;
       if (json.pools.length === 0 && json.warnings.length) setError(json.warnings[0]);
       else setError(null);
+      if (json.pools.length > 0) {
+        if (last.current && last.current.pools.length) setDelta(diffRadar(last.current, json));
+        last.current = json;
+      }
       setData((prev) => (json.pools.length === 0 && prev && prev.pools.length ? prev : json));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
@@ -93,6 +101,8 @@ export default function Radar() {
           </div>
         )}
 
+        <Briefing data={data} delta={delta} onPick={setSelected} />
+
         <Telemetry data={data} onPick={(addr) => setSelected(pools.find((p) => p.address === addr) ?? null)} />
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -102,9 +112,15 @@ export default function Radar() {
 
         <Scanner pools={pools} loading={!data} highlight={highlight} onHover={setHighlight} onPick={setSelected} />
 
-        <footer className="pt-6 text-center font-mono text-[11px] text-zinc-600">
-          Long-Tail Breakout Radar · Solana × CoinGecko API · Built for the Long Tail Hackathon · Data refreshes every
-          60s · Not financial advice — micro-caps are extremely risky.
+        <footer className="space-y-1.5 pt-6 text-center font-mono text-[11px] text-zinc-600">
+          <div>
+            <Attribution />
+          </div>
+          <div>
+            Long-Tail Breakout Radar is an independent project built for the Long Tail Hackathon and is not affiliated
+            with or endorsed by CoinGecko. Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.
+          </div>
+          <div>Data refreshes every 60s · Not financial advice — micro-caps are extremely risky.</div>
         </footer>
       </main>
       {selected && <Inspector pool={selected} onClose={() => setSelected(null)} />}
