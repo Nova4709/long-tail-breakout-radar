@@ -7,7 +7,7 @@ plain English**, so you see *what the numbers mean*, not just the numbers.
 
 > Built for the **Long Tail Hackathon** (Solana × CoinGecko API × Superteam) — **Analytics, Data & Media** track.
 
-**🔴 Live Demo:** LIVE_URL_PLACEHOLDER
+**🔴 Live Demo:** [https://long-tail-breakout-radar.vercel.app](https://long-tail-breakout-radar.vercel.app)
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
