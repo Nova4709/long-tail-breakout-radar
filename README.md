@@ -48,13 +48,15 @@ Endpoints used (all on `network = solana`):
 | `GET /networks/solana/pools/{pool}?include=base_token,quote_token,dex` | Live pool detail in the inspector |
 | `GET /networks/solana/pools/{pool}/ohlcv/hour?aggregate=1&limit=24` | 24h hourly candles (chart + Alpha Card sparkline) |
 | `GET /networks/solana/tokens/{token}/info` | Token Safety: GT Score & details, holders & distribution, mint/freeze authority, honeypot flag, socials |
-| `GET /networks/solana/tokens/{token}` | Token fundamentals: FDV, market cap, supply |
+| `GET /networks/solana/tokens/{token}` | Fallback for token fundamentals (FDV, market cap, supply) when the pool or info call lacks them |
 | `GET /search/pools?network=solana&query=…` | Token / symbol / pool search |
 
 **Caching & resilience** (`lib/gecko.ts`): every upstream path is cached in-memory for 60s, concurrent identical
-requests are de-duplicated, keyed requests fall back to the public GeckoTerminal API on failure, and a stale copy (≤15
+requests are de-duplicated, 429 / 5xx responses are retried with a short backoff, token-safety data is cached for 10 minutes, keyed requests fall back to the public GeckoTerminal API on failure, and a stale copy (≤15
 min) is served if the upstream rate-limits. API routes also send `s-maxage=30, stale-while-revalidate=60` so Vercel's
 CDN absorbs traffic. The API key is only ever read server-side and never shipped to the browser.
+
+> **Tip for production:** the free public GeckoTerminal API is rate-limited per IP, and serverless hosts share egress IPs. Add a free CoinGecko Demo key (or the hackathon Analyst/Pro key) as `COINGECKO_API_KEY` for consistently fast inspector + token-safety loads.
 
 **Attribution:** "On-chain data provided by [GeckoTerminal](https://www.geckoterminal.com) /
 [CoinGecko API](https://www.coingecko.com/en/api)" is shown, hyperlinked, in the header, footer, briefing, Breakout Map,

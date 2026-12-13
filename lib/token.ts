@@ -16,16 +16,25 @@ const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "
  * and "/tokens/{address}" (FDV, market cap, supply). Every field is optional and missing data
  * never throws — the Inspector simply hides what is not available.
  */
-export async function fetchTokenInfo(address: string): Promise<{ token: TokenInfo | null; warnings: string[] }> {
+export async function fetchTokenInfo(
+  address: string,
+  pool?: { fdvUsd: number | null; marketCapUsd: number | null },
+): Promise<{ token: TokenInfo | null; warnings: string[] }> {
   const warnings: string[] = [];
-  const [info, market] = await Promise.allSettled([
-    onchainGet<RawTokenInfo>("/networks/solana/tokens/" + address + "/info"),
-    onchainGet<RawTokenInfo>("/networks/solana/tokens/" + address),
-  ]);
+  // Token safety data changes slowly -> cache 10 min to stay well inside API rate limits.
+  const [info] = await Promise.allSettled([onchainGet<RawTokenInfo>("/networks/solana/tokens/" + address + "/info", 10 * 60_000)]);
   const ia = info.status === "fulfilled" ? obj(info.value.data?.data?.attributes) : null;
-  const ma = market.status === "fulfilled" ? obj(market.value.data?.data?.attributes) : null;
+  let ma: Record<string, unknown> | null = null;
+  if (!ia || !pool || (pool.fdvUsd === null && pool.marketCapUsd === null)) {
+    // fall back to the token market endpoint (FDV / market cap / supply)
+    try {
+      ma = obj((await onchainGet<RawTokenInfo>("/networks/solana/tokens/" + address, 5 * 60_000)).data?.data?.attributes);
+    } catch {
+      /* optional */
+    }
+  }
   if (!ia && !ma) {
-    warnings.push("Token safety info unavailable");
+    warnings.push("Token safety info unavailable (API rate-limited — retry in a moment)");
     return { token: null, warnings };
   }
   const a = ia ?? {};
@@ -54,8 +63,8 @@ export async function fetchTokenInfo(address: string): Promise<{ token: TokenInf
     freezeAuthority: str(a.freeze_authority),
     isHoneypot: str(a.is_honeypot),
     developerHoldingPct: numv(a.developer_holding_percentage),
-    fdvUsd: numv(m.fdv_usd),
-    marketCapUsd: numv(m.market_cap_usd),
+    fdvUsd: numv(m.fdv_usd) ?? pool?.fdvUsd ?? null,
+    marketCapUsd: numv(m.market_cap_usd) ?? pool?.marketCapUsd ?? null,
     totalSupply: numv(m.normalized_total_supply),
     coingeckoCoinId: str(a.coingecko_coin_id) ?? str(m.coingecko_coin_id),
     description: desc ? (desc.length > 320 ? desc.slice(0, 317) + "…" : desc) : null,

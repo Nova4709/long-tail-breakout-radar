@@ -53,10 +53,26 @@ async function fetchJson(url: string, headers: Record<string, string>): Promise<
       signal: ctrl.signal,
       cache: "no-store",
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url.replace(/\?.*$/, "")}`);
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${url.replace(/\?.*$/, "")}`), { status: res.status });
     return await res.json();
   } finally {
     clearTimeout(timer);
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Retries rate-limit (429) and transient 5xx responses with a short backoff. */
+async function fetchWithRetry(url: string, headers: Record<string, string>, retries = 2): Promise<unknown> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchJson(url, headers);
+    } catch (err) {
+      const status = (err as { status?: number }).status ?? 0;
+      const retryable = status === 429 || status >= 500 || status === 0;
+      if (!retryable || attempt >= retries) throw err;
+      await sleep(900 * (attempt + 1) + Math.random() * 400);
+    }
   }
 }
 
@@ -64,21 +80,21 @@ async function load(path: string): Promise<CacheEntry> {
   const keyed = keyedConfig();
   if (keyed) {
     try {
-      const data = await fetchJson(keyed.base + path, { [keyed.header]: keyed.key });
+      const data = await fetchWithRetry(keyed.base + path, { [keyed.header]: keyed.key }, 1);
       return { at: Date.now(), data, source: keyed.source };
     } catch {
       // fall through to the public GeckoTerminal API
     }
   }
-  const data = await fetchJson(GT_BASE + path, {});
+  const data = await fetchWithRetry(GT_BASE + path, {});
   return { at: Date.now(), data, source: "geckoterminal" };
 }
 
 /** GET an onchain API path (e.g. "/networks/solana/trending_pools?page=1") with caching + fallback. */
-export async function onchainGet<T>(path: string): Promise<{ data: T; cached: boolean; source: Source }> {
+export async function onchainGet<T>(path: string, ttlMs = TTL_MS): Promise<{ data: T; cached: boolean; source: Source }> {
   const hit = cache.get(path);
   const now = Date.now();
-  if (hit && now - hit.at < TTL_MS) return { data: hit.data as T, cached: true, source: hit.source };
+  if (hit && now - hit.at < ttlMs) return { data: hit.data as T, cached: true, source: hit.source };
 
   let p = inflight.get(path);
   if (!p) {

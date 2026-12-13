@@ -41,7 +41,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ address: strin
   let token: PoolDetailResponse["token"] = null;
   if (pool?.baseAddress && ADDR.test(pool.baseAddress)) {
     try {
-      const t = await fetchTokenInfo(pool.baseAddress);
+      const t = await fetchTokenInfo(pool.baseAddress, pool);
       token = t.token;
       warnings.push(...t.warnings);
     } catch {
