@@ -3,17 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { RadarPool, SearchResponse } from "@/lib/types";
 import { price, usd } from "@/lib/format";
-import { TierPill, TokenAvatar } from "./ui";
-import Attribution from "./Attribution";
+import { LogoMark, ScoreCell, TokenAvatar } from "./ui";
 
-export default function TopBar(props: {
-  loading: boolean;
-  countdown: number;
-  updatedAt: string | null;
-  source: string | null;
-  onRefresh: () => void;
-  onPick: (p: RadarPool) => void;
-}) {
+const X_URL = "https://x.com/Nova_lyn90";
+
+function SearchBox({ onPick, autoFocus = false, onDone }: { onPick: (p: RadarPool) => void; autoFocus?: boolean; onDone?: () => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<RadarPool[]>([]);
   const [searching, setSearching] = useState(false);
@@ -57,82 +51,154 @@ export default function TopBar(props: {
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const updated = props.updatedAt ? new Date(props.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
-  const srcLabel =
-    props.source === "coingecko-pro" ? "CoinGecko Pro" : props.source === "coingecko-demo" ? "CoinGecko Demo" : "GeckoTerminal";
+  return (
+    <div ref={boxRef} className="relative w-full">
+      <input
+        value={q}
+        autoFocus={autoFocus}
+        onChange={(e) => setQ(e.target.value)}
+        onFocus={() => results.length && setOpen(true)}
+        placeholder="Search token, symbol or pool address"
+        className="h-9 w-full rounded-[5px] border border-line bg-sunk pl-8 pr-12 text-[13px] text-ink placeholder:text-faint outline-none transition focus:border-ink focus:bg-white"
+      />
+      <svg className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <span className="num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[3px] border border-line px-1 text-[10px] text-faint">
+        {searching ? "…" : "SOL"}
+      </span>
+      {open && (results.length > 0 || note) && (
+        <div className="absolute left-0 right-0 top-full z-40 mt-1 max-h-[60vh] overflow-auto rounded-[6px] border border-line bg-white shadow-[0_12px_32px_-12px_rgba(21,23,28,0.25)] scrollbar-thin">
+          {note && <div className="px-3 py-3 text-sm text-mute">{note}</div>}
+          {results.map((p) => (
+            <button
+              key={p.address}
+              onClick={() => {
+                onPick(p);
+                setOpen(false);
+                onDone?.();
+              }}
+              className="flex w-full items-center gap-3 border-b border-line/70 px-3 py-2 text-left last:border-0 hover:bg-sunk"
+            >
+              <TokenAvatar symbol={p.baseSymbol} url={p.imageUrl} size={24} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-medium text-ink">
+                  {p.baseSymbol} <span className="font-normal text-faint">/ {p.quoteSymbol}</span>
+                </div>
+                <div className="num truncate text-[11px] text-mute">
+                  {p.dexName} · liq {usd(p.liquidityUsd)} · {price(p.priceUsd)}
+                </div>
+              </div>
+              <ScoreCell score={p.score} tier={p.tier} compact />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BuilderAvatar({ size = 30, withHandle = false }: { size?: number; withHandle?: boolean }) {
+  return (
+    <a
+      href={X_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Built by @Nova_lyn90"
+      title="Built by @Nova_lyn90"
+      className="group flex shrink-0 items-center gap-2 rounded-[6px] border border-line bg-white py-[2px] pl-[2px] transition hover:border-ink"
+      style={{ paddingRight: withHandle ? 10 : 2 }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/builder-avatar.jpg" alt="@Nova_lyn90" width={size} height={size} className="rounded-[4px] object-cover" style={{ width: size, height: size }} />
+      {withHandle && (
+        <span className="leading-tight">
+          <span className="block text-[10px] text-faint">Built by</span>
+          <span className="block text-[12px] font-medium text-ink">@Nova_lyn90</span>
+        </span>
+      )}
+    </a>
+  );
+}
+
+export default function TopBar(props: {
+  loading: boolean;
+  countdown: number;
+  updatedAt: string | null;
+  source: string | null;
+  onRefresh: () => void;
+  onPick: (p: RadarPool) => void;
+}) {
+  const [mSearch, setMSearch] = useState(false);
+  const updated = props.updatedAt
+    ? new Date(props.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"
+    : "—";
+  const dateLine = props.updatedAt
+    ? new Date(props.updatedAt).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    : "";
+  const srcLabel = props.source === "coingecko-pro" ? "CoinGecko Pro API" : props.source === "coingecko-demo" ? "CoinGecko Demo API" : "GeckoTerminal API";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#07090d]/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-3 px-3 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="pulse-dot relative inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
-          <div className="min-w-0">
-            <div className="truncate font-mono text-[13px] font-bold tracking-[0.18em] text-white sm:text-sm">
-              LONG-TAIL BREAKOUT RADAR
-            </div>
-            <div className="truncate text-[11px] text-zinc-500">
-              Solana · <Attribution compact /> <span className="text-zinc-600">({srcLabel})</span>
-            </div>
-          </div>
+    <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-3 sm:px-6">
+        <a href="/" className="flex min-w-0 items-center gap-2.5">
+          <LogoMark />
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            <span className="whitespace-nowrap font-serif text-[22px] leading-none text-ink">Long-Tail</span>
+            <span className="truncate whitespace-nowrap text-[13px] font-medium text-ink-2"><span className="hidden sm:inline">Breakout </span>Radar</span>
+          </span>
+        </a>
+        <span className="hidden rounded-[4px] border border-line bg-white px-1.5 py-0.5 text-[11px] font-medium text-ink-2 md:inline-flex md:items-center md:gap-1">
+          <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden><path d="M5 17h13l-2 3H3zM5 10.5h13l-2 3H3zM8 4h13l-2 3H6z" fill="#15171c" /></svg>
+          Solana
+        </span>
+
+        <div className="ml-auto hidden w-[340px] lg:block">
+          <SearchBox onPick={props.onPick} />
         </div>
 
-        <div ref={boxRef} className="relative order-3 w-full sm:order-none sm:ml-auto sm:w-[360px]">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onFocus={() => results.length && setOpen(true)}
-            placeholder="Search any Solana token, symbol or pool address…"
-            className="w-full rounded-lg border border-white/[0.08] bg-[#0d1117] px-3 py-2 pl-9 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/15"
-          />
-          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          {searching && <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] text-zinc-500">…</span>}
-          {open && (results.length > 0 || note) && (
-            <div className="absolute left-0 right-0 top-full z-40 mt-2 max-h-[60vh] overflow-auto rounded-xl border border-white/[0.08] bg-[#0d1117] p-1 shadow-2xl shadow-black/60 scrollbar-thin">
-              {note && <div className="px-3 py-3 text-sm text-zinc-500">{note}</div>}
-              {results.map((p) => (
-                <button
-                  key={p.address}
-                  onClick={() => {
-                    props.onPick(p);
-                    setOpen(false);
-                  }}
-                  className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/[0.04]"
-                >
-                  <TokenAvatar symbol={p.baseSymbol} url={p.imageUrl} size={26} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm text-zinc-100">
-                      {p.baseSymbol} <span className="text-zinc-500">/ {p.quoteSymbol}</span>
-                    </div>
-                    <div className="truncate font-mono text-[11px] text-zinc-500">
-                      {p.dexName} · liq {usd(p.liquidityUsd)} · {price(p.priceUsd)}
-                    </div>
-                  </div>
-                  <TierPill tier={p.tier} score={p.score} />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="ml-auto flex items-center gap-2 sm:ml-0">
-          <div className="hidden text-right font-mono text-[11px] leading-tight text-zinc-500 md:block">
-            <div>updated {updated}</div>
-            <div className="tabular-nums">next in {props.countdown}s</div>
-          </div>
+        <div className="ml-auto flex items-center gap-1.5 lg:ml-3">
           <button
             onClick={props.onRefresh}
             disabled={props.loading}
-            className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-mono text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-60"
+            title={"Refresh now · auto-refresh every 60s"}
+            className="flex h-8 items-center gap-1.5 rounded-[5px] border border-line bg-white px-2 text-[12px] text-ink-2 transition hover:border-ink disabled:opacity-70"
           >
-            <svg className={"h-3.5 w-3.5 " + (props.loading ? "animate-spin" : "")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <span className={"h-1.5 w-1.5 rounded-full " + (props.loading ? "bg-ochre" : "bg-up")} />
+            <span className="num tabular-nums">{props.loading ? "scan" : props.countdown + "s"}</span>
+            <svg className={"h-3 w-3 " + (props.loading ? "animate-spin" : "")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
               <path d="M21 12a9 9 0 1 1-2.64-6.36" />
               <path d="M21 3v6h-6" />
             </svg>
-            <span className="tabular-nums">{props.loading ? "SCANNING" : `REFRESH · ${props.countdown}s`}</span>
           </button>
+          <button
+            onClick={() => setMSearch((s) => !s)}
+            aria-label="Search"
+            className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-line bg-white text-ink-2 lg:hidden"
+          >
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </button>
+          <span className="ml-1 hidden h-6 w-px bg-line sm:block" />
+          <div className="ml-1 hidden sm:block"><BuilderAvatar size={30} withHandle /></div>
+          <div className="ml-0.5 sm:hidden"><BuilderAvatar size={28} /></div>
+        </div>
+      </div>
+      {mSearch && (
+        <div className="border-t border-line px-3 py-2 lg:hidden">
+          <SearchBox onPick={props.onPick} autoFocus onDone={() => setMSearch(false)} />
+        </div>
+      )}
+      <div className="border-t border-line bg-sunk">
+        <div className="mx-auto flex h-7 max-w-[1440px] items-center gap-3 overflow-hidden whitespace-nowrap px-3 text-[11px] text-mute sm:px-6">
+          <span className="font-serif text-[13px] italic text-ink-2">Solana desk</span>
+          <span className="hidden sm:inline">{dateLine}</span>
+          <span>Last scan <span className="num text-ink-2">{updated}</span></span>
+          <span className="hidden md:inline">Source: {srcLabel}</span>
+          <span className="ml-auto hidden sm:inline">Auto-refresh 60s</span>
         </div>
       </div>
     </header>

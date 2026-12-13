@@ -1,90 +1,91 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Candle } from "@/lib/types";
 import { price, usd } from "@/lib/format";
 
-const W = 600;
-const H = 200;
-const P = { l: 6, r: 6, t: 12, b: 22 };
+const UPC = "#0b8f55";
+const DNC = "#d1342b";
 
 export default function PriceChart({ candles, loading }: { candles: Candle[]; loading: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
-  if (loading) return <div className="skeleton h-[200px] w-full" />;
-  if (candles.length < 2)
-    return <div className="flex h-[200px] items-center justify-center text-xs text-zinc-500">Not enough candle history yet for this pool.</div>;
+  const wrap = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(560);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(280, el.clientWidth)));
+    ro.observe(el);
+    setW(Math.max(280, el.clientWidth));
+    return () => ro.disconnect();
+  }, [loading, candles.length]);
 
+  if (loading) return <div className="skeleton h-[230px] w-full" />;
+  if (candles.length < 2) return <div className="flex h-[200px] items-center justify-center text-[12px] text-mute">Not enough candle history yet for this pool.</div>;
+
+  const H = 230;
+  const P = { l: 4, r: 64, t: 22, b: 20 };
+  const VOL_H = 34;
   const lo = Math.min(...candles.map((c) => c.l));
   const hi = Math.max(...candles.map((c) => c.h));
   const maxV = Math.max(...candles.map((c) => c.v), 1);
   const span = hi - lo || hi || 1;
-  const x = (i: number) => P.l + (i / (candles.length - 1)) * (W - P.l - P.r);
-  const y = (v: number) => P.t + (1 - (v - lo) / span) * (H - P.t - P.b - 30);
-  const up = candles[candles.length - 1].c >= candles[0].o;
-  const color = up ? "#10b981" : "#f43f5e";
-  const line = candles.map((c, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(c.c).toFixed(1)}`).join(" ");
-  const area = `${line} L${x(candles.length - 1)},${H - P.b - 30} L${x(0)},${H - P.b - 30} Z`;
-  const bw = ((W - P.l - P.r) / candles.length) * 0.6;
+  const plotH = H - P.t - P.b - VOL_H - 6;
+  const step = (W - P.l - P.r) / candles.length;
+  const x = (i: number) => P.l + step * (i + 0.5);
+  const y = (v: number) => P.t + (1 - (v - lo) / span) * plotH;
+  const bw = Math.max(1.5, step * 0.62);
   const h = hover !== null ? candles[hover] : null;
+  const last = candles[candles.length - 1];
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => lo + f * span);
 
   return (
-    <div className="relative">
+    <div ref={wrap} className="relative w-full">
       <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="h-auto w-full"
+        width={W}
+        height={H}
+        className="block"
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => {
           const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-          const rel = ((e.clientX - r.left) / r.width) * W;
-          const i = Math.round(((rel - P.l) / (W - P.l - P.r)) * (candles.length - 1));
+          const i = Math.floor((e.clientX - r.left - P.l) / step);
           setHover(Math.max(0, Math.min(candles.length - 1, i)));
         }}
       >
-        <defs>
-          <linearGradient id="pc-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.35" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1={P.l} x2={W - P.r} y1={P.t + f * (H - P.t - P.b - 30)} y2={P.t + f * (H - P.t - P.b - 30)} stroke="rgba(255,255,255,0.05)" />
-        ))}
-        {candles.map((c, i) => (
-          <rect
-            key={c.t}
-            x={x(i) - bw / 2}
-            y={H - P.b - (c.v / maxV) * 26}
-            width={bw}
-            height={(c.v / maxV) * 26}
-            fill={c.c >= c.o ? "#10b981" : "#f43f5e"}
-            opacity={hover === i ? 0.8 : 0.35}
-          />
-        ))}
-        <path d={area} fill="url(#pc-fill)" />
-        <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-        {hover !== null && (
-          <g>
-            <line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} stroke="rgba(255,255,255,0.25)" strokeDasharray="3 3" />
-            <circle cx={x(hover)} cy={y(candles[hover].c)} r="4" fill={color} stroke="#07090d" strokeWidth="2" />
+        {grid.map((g) => (
+          <g key={g}>
+            <line x1={P.l} x2={W - P.r} y1={y(g)} y2={y(g)} stroke="#efece5" />
+            {Math.abs(y(g) - y(last.c)) > 14 && <text x={W - P.r + 6} y={y(g) + 3.5} fontSize="10" fill="#8a8e96" className="num">{price(g)}</text>}
           </g>
-        )}
-        <text x={P.l} y={H - 6} fontSize="10" className="fill-zinc-600 font-mono">
-          {new Date(candles[0].t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+        ))}
+        {candles.map((c, i) => {
+          const col = c.c >= c.o ? UPC : DNC;
+          const top = y(Math.max(c.o, c.c));
+          const bot = y(Math.min(c.o, c.c));
+          return (
+            <g key={c.t} opacity={hover === null || hover === i ? 1 : 0.55}>
+              <line x1={x(i)} x2={x(i)} y1={y(c.h)} y2={y(c.l)} stroke={col} strokeWidth="1" />
+              <rect x={x(i) - bw / 2} y={top} width={bw} height={Math.max(1, bot - top)} fill={col} />
+              <rect x={x(i) - bw / 2} y={H - P.b - (c.v / maxV) * VOL_H} width={bw} height={(c.v / maxV) * VOL_H} fill={col} opacity="0.3" />
+            </g>
+          );
+        })}
+        <line x1={P.l} x2={W - P.r} y1={y(last.c)} y2={y(last.c)} stroke="#15171c" strokeOpacity="0.5" strokeDasharray="2 3" />
+        <rect x={W - P.r + 2} y={y(last.c) - 8} width={P.r - 4} height={16} rx="2" fill="#15171c" />
+        <text x={W - P.r + 6} y={y(last.c) + 3.5} fontSize="10" fill="#ffffff" className="num">{price(last.c)}</text>
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} stroke="#15171c" strokeOpacity="0.35" strokeDasharray="2 3" />}
+        <text x={P.l} y={H - 5} fontSize="10" fill="#8a8e96" className="num">
+          {new Date(candles[0].t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
         </text>
-        <text x={W - P.r} y={H - 6} textAnchor="end" fontSize="10" className="fill-zinc-600 font-mono">
-          now
-        </text>
+        <text x={W - P.r} y={H - 5} textAnchor="end" fontSize="10" fill="#8a8e96">now</text>
       </svg>
-      <div className="pointer-events-none absolute left-2 top-1 font-mono text-[11px] tabular-nums text-zinc-400">
+      <div className="num pointer-events-none absolute left-1 top-0 truncate text-[11px] text-mute" style={{ maxWidth: W - 70 }}>
         {h ? (
           <>
-            {new Date(h.t * 1000).toLocaleString([], { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })} · O {price(h.o)} · H {price(h.h)} · L {price(h.l)} · C{" "}
-            <span className="text-zinc-100">{price(h.c)}</span> · V {usd(h.v)}
+            {new Date(h.t * 1000).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })} O {price(h.o)} H {price(h.h)} L {price(h.l)} C <span className="text-ink">{price(h.c)}</span> V {usd(h.v)}
           </>
         ) : (
-          <>
-            24h range {price(lo)} – {price(hi)}
-          </>
+          <>Hourly candles · 24h range {price(lo)} – {price(hi)}</>
         )}
       </div>
     </div>

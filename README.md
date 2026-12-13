@@ -15,13 +15,16 @@ plain English**, so you see *what the numbers mean*, not just the numbers.
 
 | Feature | What you get |
 |---|---|
-| **Live Solana Long-Tail Briefing** | A banner that summarises the market right now: how many pools are in the breakout zone, which DEX is leading the heat, how many fresh (<48h) pools are heating up, average & median turnover, and the strongest buyer-dominated pool. |
+| **Desk note (live briefing)** | An editorial side panel that summarises the market right now: how many pools are in the breakout zone, which DEX is leading the heat, how many fresh (<48h) pools are heating up, average & median turnover, and the strongest buyer-dominated pool. |
 | **"Why it's breaking out" insight engine** | Every pool gets an auto-generated `insightHeadline`, `insightSummary` and `riskNote`, synthesised deterministically from real metrics — velocity ratio, buyer-wallet dominance, 5m/1h/6h/24h acceleration, pool age and liquidity depth. Shown in the inspector, as a 1-line snippet on the top breakout cards, scanner rows and map tooltips. |
 | **"What changed since last refresh"** | On every refresh the client diffs the two snapshots: new pools entering the 75+ breakout zone, biggest score jump/drop, pools falling out of the zone, and pools newly on the radar. |
 | **4-factor Breakout Score (0–100)** | Velocity 32% · Buyer Flow 26% · Momentum 24% · Liquidity Health 18%, with dust-pool damping and a fresh-pool discovery bonus. Tiers: Breakout (75+), Heating (55–74), Watch (35–54), Cooling. |
-| **Breakout Map** | Log-liquidity × score scatter, bubble size = 24h volume, colour = tier. |
-| **Live Breakout Scanner** | Filter by signal, DEX and liquidity band; sort by score, velocity, change, volume or newest; search any Solana token / pool. |
-| **Pool Inspector** | 24h hourly price chart (OHLCV), insight + risk note, score breakdown, 5m/1h/6h/24h buy/sell + wallet flow, and **Token Safety & Fundamentals** (GT Score + sub-scores, holders, top-10 concentration, mint & freeze authority, honeypot flag, dev holding, FDV, market cap, websites & socials). |
+| **Breakout Leaderboard** | The hero view: ranked pools with real token icons, price, 5m/1h/24h %, a 24h price-path sparkline (rebuilt from the API's 24h/6h/1h/5m change fields), volume, liquidity, Vol/Liq, 1h buy flow and score bar. Sort by any column. |
+| **Heat grid (venue × pool age)** | Average Breakout Score per DEX × age bucket (<6h, 6–48h, 2–14d, 14d+), with pool count and strongest token per cell. Tap a cell to filter the leaderboard. |
+| **Watchlist** | Star any pool; saved in your browser (localStorage), with a Watchlist-only filter. |
+| **Liquidity vs. score plot** | Secondary tab: log-liquidity × score with gridlines, crosshair tooltip and collision-free labels. |
+| **Filters & search** | Filter by signal tier, DEX, liquidity band and pool age; search any Solana token / pool. |
+| **Pool Inspector** | 24h hourly candlestick chart with volume (OHLCV), insight + risk note, score breakdown, 5m/1h/6h/24h buy/sell + wallet flow, and **Token Safety & Fundamentals** (GT Score + sub-scores, holders, top-10 concentration, mint & freeze authority, honeypot flag, dev holding, FDV, market cap, websites & socials). |
 | **Shareable Alpha Card** | A 1200×630 PNG drawn with pure HTML5 canvas — download it or copy it to the clipboard and open a pre-filled X post. Carries data attribution and the score disclaimer. |
 
 > **Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.**
@@ -59,8 +62,8 @@ CDN absorbs traffic. The API key is only ever read server-side and never shipped
 > **Tip for production:** the free public GeckoTerminal API is rate-limited per IP, and serverless hosts share egress IPs. Add a free CoinGecko Demo key (or the hackathon Analyst/Pro key) as `COINGECKO_API_KEY` for consistently fast inspector + token-safety loads.
 
 **Attribution:** "On-chain data provided by [GeckoTerminal](https://www.geckoterminal.com) /
-[CoinGecko API](https://www.coingecko.com/en/api)" is shown, hyperlinked, in the header, footer, briefing, Breakout Map,
-Scanner and Pool Inspector, and the Alpha Card PNG reads "Data: CoinGecko API / GeckoTerminal · Score by Long-Tail
+[CoinGecko API](https://www.coingecko.com/en/api)" is shown, hyperlinked, in the header, footer, desk note, leaderboard,
+heat grid and Pool Inspector, and the Alpha Card PNG reads "Data: CoinGecko API / GeckoTerminal · Score by Long-Tail
 Breakout Radar".
 
 ## How Solana is used
@@ -125,9 +128,13 @@ lib/
 
 ## Screenshots
 
-**Dashboard — live briefing, "what changed" note, top breakout cards, Breakout Map**
+**Desktop — KPI strip, Breakout Leaderboard with sparklines, desk note**
 
 ![Dashboard](docs/screenshots/dashboard.png)
+
+**Heat grid — average score by venue × pool age**
+
+![Heat grid](docs/screenshots/heatmap.png)
 
 **Pool Inspector — "Why it's breaking out", score breakdown + disclaimer, Token Safety & Fundamentals**
 
@@ -147,16 +154,18 @@ This is a **100% greenfield project — the entire codebase was started and buil
 hackathon window. Nothing was carried over from a prior project. Everything in this repository was built during the
 hackathon:
 
-- Next.js 16 App Router app, Tailwind v4 dark terminal UI, mobile-responsive layout
+- Next.js 16 App Router app, Tailwind v4 "research desk" UI (IBM Plex + Instrument Serif), mobile-responsive layout
 - CoinGecko Onchain / GeckoTerminal client with caching, request de-duplication, key/plan support and fallback
 - Original 4-factor Long-Tail Breakout Score model and tiering
 - Plain-English insight engine (headline, summary, risk note) + Live Solana Long-Tail Briefing + refresh diffing
 - Token Safety & Fundamentals (GT Score, holders, mint/freeze authority, socials)
-- Breakout Map, Live Scanner with filters/search, Pool Inspector with OHLCV chart and flow analysis
+- Breakout Leaderboard, venue × age heat grid, liquidity/score plot, watchlist, filters/search, Pool Inspector with OHLCV chart and flow analysis
 - Canvas-rendered shareable Alpha Card with share-to-X flow
 - CoinGecko API attribution & score disclaimers throughout the UI and the PNG
 
 See the git history for the full commit log.
+
+Built by [@Nova_lyn90](https://x.com/Nova_lyn90).
 
 ## Disclaimer
 

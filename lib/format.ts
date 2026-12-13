@@ -15,8 +15,7 @@ export function price(n: number): string {
   if (a >= 1000) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 0 });
   if (a >= 1) return "$" + n.toFixed(3);
   if (a >= 0.01) return "$" + n.toFixed(4);
-  // tiny prices: $0.0₅4123 style
-  const s = a.toExponential(3); // e.g. 4.123e-7
+  const s = a.toExponential(3);
   const [mant, expStr] = s.split("e");
   const exp = Math.abs(parseInt(expStr, 10));
   const zeros = exp - 1;
@@ -53,11 +52,17 @@ export function shortAddr(a: string): string {
   return a.length > 12 ? a.slice(0, 4) + "…" + a.slice(-4) : a;
 }
 
+/** Reconstructs a real 5-point price path (−24h, −6h, −1h, −5m, now) from the API's price-change fields. */
+export function pricePath(p: { priceUsd: number; change: { m5: number; h1: number; h6: number; h24: number } }): number[] {
+  const at = (chg: number) => (Number.isFinite(chg) && chg > -100 ? p.priceUsd / (1 + chg / 100) : p.priceUsd);
+  return [at(p.change.h24), at(p.change.h6), at(p.change.h1), at(p.change.m5), p.priceUsd];
+}
+
 export const TIER_COLOR: Record<string, string> = {
-  BREAKOUT: "#10b981",
-  HEATING: "#f59e0b",
-  WATCH: "#06b6d4",
-  COOLING: "#f43f5e",
+  BREAKOUT: "#e4572e",
+  HEATING: "#b7790f",
+  WATCH: "#2f4fc4",
+  COOLING: "#8c9099",
 };
 
 export const TIER_LABEL: Record<string, string> = {
@@ -66,3 +71,6 @@ export const TIER_LABEL: Record<string, string> = {
   WATCH: "Watch",
   COOLING: "Cooling",
 };
+
+export const UP = "#0b8f55";
+export const DOWN = "#d1342b";

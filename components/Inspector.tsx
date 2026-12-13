@@ -2,20 +2,32 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Candle, PoolDetailResponse, RadarPool, TokenInfo } from "@/lib/types";
-import { TIER_COLOR, age, compact, pct, price, shortAddr, usd } from "@/lib/format";
+import { TIER_COLOR, TIER_LABEL, age, compact, pct, price, shortAddr, usd } from "@/lib/format";
 import { drawAlphaCard } from "@/lib/alphaCard";
-import { Change, FlowBar, TierPill, TokenAvatar } from "./ui";
+import { Change, FlowBar, Star, TokenAvatar } from "./ui";
 import PriceChart from "./PriceChart";
 import Attribution, { SCORE_DISCLAIMER } from "./Attribution";
 
-const FACTORS: { key: keyof RadarPool["scores"]; label: string; weight: string; color: string; hint: string }[] = [
-  { key: "velocity", label: "Velocity", weight: "32%", color: "#f59e0b", hint: "24h Vol/Liq turnover + 1h acceleration" },
-  { key: "buyerFlow", label: "Buyer Flow", weight: "26%", color: "#10b981", hint: "Buyer vs seller wallets, weighted by participation" },
-  { key: "momentum", label: "Momentum", weight: "24%", color: "#06b6d4", hint: "5m / 1h / 6h / 24h price drift (tanh-damped)" },
-  { key: "liquidityHealth", label: "Liquidity Health", weight: "18%", color: "#a78bfa", hint: "Long-tail sweet spot $25K–$2M, FDV/liq sanity" },
+const FACTORS: { key: keyof RadarPool["scores"]; label: string; weight: string; hint: string }[] = [
+  { key: "velocity", label: "Velocity", weight: "32%", hint: "24h Vol/Liq turnover + 1h acceleration" },
+  { key: "buyerFlow", label: "Buyer flow", weight: "26%", hint: "Buyer vs seller wallets, weighted by participation" },
+  { key: "momentum", label: "Momentum", weight: "24%", hint: "5m / 1h / 6h / 24h price drift (tanh-damped)" },
+  { key: "liquidityHealth", label: "Liquidity health", weight: "18%", hint: "Long-tail sweet spot $25K–$2M, FDV/liq sanity" },
 ];
 
-export default function Inspector({ pool: initial, onClose }: { pool: RadarPool; onClose: () => void }) {
+function Block({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="border-t border-line px-4 py-4 sm:px-5">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h3 className="text-[12px] font-semibold text-ink">{title}</h3>
+        {right}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export default function Inspector({ pool: initial, onClose, watched, onToggleWatch }: { pool: RadarPool; onClose: () => void; watched: boolean; onToggleWatch: () => void }) {
   const [pool, setPool] = useState<RadarPool>(initial);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [token, setToken] = useState<TokenInfo | null>(null);
@@ -78,7 +90,7 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
     }, "image/png");
   };
 
-  const shareText = `$${pool.baseSymbol} just scored ${pool.score.toFixed(0)}/100 on the Long-Tail Breakout Radar 📡\n\n${pool.velocity.toFixed(1)}x vol/liq · ${pct(pool.change.h24)} 24h · ${usd(pool.liquidityUsd)} liq on ${pool.dexName}\n\nSolana × @coingecko API`;
+  const shareText = `$${pool.baseSymbol} just scored ${pool.score.toFixed(0)}/100 on the Long-Tail Breakout Radar\n\n${pool.velocity.toFixed(1)}x vol/liq · ${pct(pool.change.h24)} 24h · ${usd(pool.liquidityUsd)} liq on ${pool.dexName}\n\nSolana × @coingecko API`;
 
   const shareX = async () => {
     // Copy the PNG to clipboard (where supported) so it can be pasted straight into the post.
@@ -99,185 +111,147 @@ export default function Inspector({ pool: initial, onClose }: { pool: RadarPool;
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
+
   const frames = [
     { k: "m5", label: "5m" },
     { k: "h1", label: "1h" },
     { k: "h6", label: "6h" },
     { k: "h24", label: "24h" },
   ] as const;
+  const tc = TIER_COLOR[pool.tier];
+  const verb = pool.tier === "BREAKOUT" ? "breaking out" : pool.tier === "HEATING" ? "heating up" : pool.tier === "WATCH" ? "on watch" : "cooling";
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className="drawer-in relative flex h-full w-full max-w-[640px] flex-col overflow-y-auto border-l border-white/[0.08] bg-[#07090d] scrollbar-thin">
-        {/* header */}
-        <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/[0.08] bg-[#07090d]/95 px-5 py-4 backdrop-blur">
-          <TokenAvatar symbol={pool.baseSymbol} url={pool.imageUrl} size={40} />
+      <div className="absolute inset-0 bg-[#15171c]/35" onClick={onClose} />
+      <aside className="sheet-in relative flex h-full w-full max-w-[620px] flex-col overflow-y-auto border-l border-line bg-white scrollbar-thin">
+        <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-white px-4 py-3 sm:px-5">
+          <TokenAvatar symbol={pool.baseSymbol} url={pool.imageUrl} size={38} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-lg font-semibold text-white">{pool.baseSymbol}</span>
-              <span className="text-sm text-zinc-500">/ {pool.quoteSymbol}</span>
-              <TierPill tier={pool.tier} score={pool.score} />
+            <div className="flex items-baseline gap-2">
+              <span className="truncate font-serif text-[26px] leading-none text-ink">{pool.baseSymbol}</span>
+              <span className="text-[13px] text-faint">/ {pool.quoteSymbol}</span>
             </div>
-            <div className="truncate text-xs text-zinc-500">
-              {pool.baseName} · {pool.dexName} · age {age(pool.ageHours)} · <span className="font-mono">{shortAddr(pool.address)}</span>
+            <div className="mt-1 truncate text-[12px] text-mute">
+              {pool.baseName} · {pool.dexName} · age {age(pool.ageHours)} · <span className="num">{shortAddr(pool.address)}</span>
             </div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-lg border border-white/10 p-2 text-zinc-400 transition hover:text-white">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          <Star on={watched} onClick={onToggleWatch} label={watched ? "Remove from watchlist" : "Add to watchlist"} />
+          <button onClick={onClose} aria-label="Close" className="ml-1 flex h-8 w-8 items-center justify-center rounded-[5px] border border-line text-ink-2 hover:border-ink">
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
 
-        <div className="space-y-5 p-5">
-          {warn && <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{warn}</div>}
+        {warn && <div className="mx-4 mt-3 rounded-[5px] border border-[#e8c98f] bg-[#fbf3e2] px-3 py-2 text-[12px] text-[#7a5410] sm:mx-5">{warn}</div>}
 
-          {/* why it's breaking out */}
-          <section className="card relative overflow-hidden p-4">
-            <div className="absolute inset-y-0 left-0 w-1" style={{ background: TIER_COLOR[pool.tier] }} />
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]" style={{ color: TIER_COLOR[pool.tier] }}>
-              Why it&apos;s {pool.tier === "BREAKOUT" ? "breaking out" : pool.tier === "HEATING" ? "heating up" : pool.tier === "WATCH" ? "on watch" : "cooling"}
+        {/* price strip */}
+        <div className="grid grid-cols-[1fr_auto] items-end gap-3 px-4 pb-3 pt-4 sm:px-5">
+          <div>
+            <div className="num text-[28px] font-semibold leading-none text-ink">{price(pool.priceUsd)}</div>
+            <div className="num mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-mute">
+              <span>5m <Change v={pool.change.m5} /></span>
+              <span>1h <Change v={pool.change.h1} /></span>
+              <span>6h <Change v={pool.change.h6} /></span>
+              <span>24h <Change v={pool.change.h24} /></span>
             </div>
-            <h3 className="mt-1.5 text-[15px] font-semibold leading-snug text-white">{pool.insight.insightHeadline}</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-zinc-300">{pool.insight.insightSummary}</p>
-            <div className="mt-3 flex gap-2 rounded-lg border border-amber-500/20 bg-amber-500/[0.07] px-3 py-2 text-[12px] text-amber-100/90">
-              <span className="font-mono font-semibold text-amber-300">Risk</span>
-              <span>{pool.insight.riskNote}</span>
-            </div>
-            <div className="mt-2 text-[10px] text-zinc-600">Auto-generated from live pool metrics (velocity, buyer flow, 5m/1h/6h/24h acceleration, pool age, liquidity depth).</div>
-          </section>
-
-          {/* price + chart */}
-          <section className="card p-4">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <div className="font-mono text-2xl font-semibold tabular-nums text-white">{price(pool.priceUsd)}</div>
-                <div className="mt-0.5 flex gap-3 text-xs">
-                  <span className="text-zinc-500">1h <Change v={pool.change.h1} /></span>
-                  <span className="text-zinc-500">6h <Change v={pool.change.h6} /></span>
-                  <span className="text-zinc-500">24h <Change v={pool.change.h24} /></span>
-                </div>
-              </div>
-              <div className="text-right font-mono text-[11px] tabular-nums text-zinc-500">
-                <div>FDV {usd(pool.fdvUsd)}</div>
-                <div>Liq {usd(pool.liquidityUsd)} · Vol {usd(pool.volume.h24)}</div>
-              </div>
-            </div>
-            <div className="mt-3">
-              <PriceChart candles={candles} loading={loading} />
-            </div>
-          </section>
-
-          {/* score breakdown */}
-          <section className="card p-4">
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold text-white">4-Factor Breakout Score</div>
-              <div className="font-mono text-2xl font-bold tabular-nums" style={{ color: TIER_COLOR[pool.tier] }}>
-                {pool.score.toFixed(1)}
-              </div>
-            </div>
-            <div className="mt-4 space-y-3.5">
-              {FACTORS.map((f) => {
-                const v = pool.scores[f.key];
-                return (
-                  <div key={f.key}>
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="text-zinc-200">
-                        {f.label} <span className="text-zinc-600">· {f.weight}</span>
-                      </span>
-                      <span className="font-mono tabular-nums" style={{ color: f.color }}>{v}</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 rounded-full bg-white/5">
-                      <div className="h-1.5 rounded-full transition-all" style={{ width: v + "%", background: f.color }} />
-                    </div>
-                    <div className="mt-1 text-[11px] text-zinc-600">{f.hint}</div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
-              <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
-                <div className="text-zinc-500">Vol/Liq</div>
-                <div className="text-sm text-amber-300">{pool.velocity.toFixed(2)}x</div>
-              </div>
-              <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
-                <div className="text-zinc-500">1h Buy ratio</div>
-                <div className="text-sm text-emerald-300">{Math.round(pool.buyRatio1h * 100)}%</div>
-              </div>
-              <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
-                <div className="text-zinc-500">1h Volume</div>
-                <div className="text-sm text-zinc-200">{usd(pool.volume.h1)}</div>
-              </div>
-            </div>
-            <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-snug text-zinc-400">
-              ⓘ {SCORE_DISCLAIMER} Score inputs: <Attribution className="!text-zinc-400" />.
-            </div>
-          </section>
-
-          <TokenSafety token={token} loading={loading} baseSymbol={pool.baseSymbol} />
-
-          {/* flow */}
-          <section className="card p-4">
-            <div className="text-sm font-semibold text-white">Transaction Flow</div>
-            <div className="mt-3 space-y-3">
-              {frames.map(({ k, label }) => {
-                const t = pool.txns[k];
-                const tot = t.buys + t.sells;
-                return (
-                  <div key={k} className="grid grid-cols-[36px_1fr_auto] items-center gap-3">
-                    <span className="font-mono text-xs text-zinc-500">{label}</span>
-                    <div>
-                      <FlowBar buys={t.buys} sells={t.sells} height={8} />
-                      <div className="mt-1 flex justify-between font-mono text-[10px] tabular-nums text-zinc-500">
-                        <span className="text-emerald-400">{compact(t.buys)} buys · {compact(t.buyers)} wallets</span>
-                        <span className="text-rose-400">{compact(t.sells)} sells · {compact(t.sellers)} wallets</span>
-                      </div>
-                    </div>
-                    <span className="w-12 text-right font-mono text-xs tabular-nums text-zinc-300">
-                      {tot ? Math.round((t.buys / tot) * 100) : 50}%
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* alpha card */}
-          <section className="card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-sm font-semibold text-white">Shareable Alpha Card</div>
-                <div className="text-[11px] text-zinc-500">1200×630 PNG · drawn live with HTML5 canvas</div>
-              </div>
-              <div className="flex gap-2">
-                <button onClick={download} className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20">
-                  ↓ Download PNG
-                </button>
-                <button onClick={shareX} className="rounded-lg border border-white/15 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-black transition hover:bg-zinc-200">
-                  Share on 𝕏
-                </button>
-              </div>
-            </div>
-            {copied && <div className="mt-2 text-[11px] text-emerald-400">Card copied to clipboard — paste it into your post.</div>}
-            <canvas ref={canvasRef} className="mt-3 aspect-[1200/630] w-full rounded-lg border border-white/[0.08]" />
-          </section>
-
-          <div className="text-center"><Attribution /></div>
-
-          {/* links */}
-          <section className="grid grid-cols-2 gap-2 pb-6 sm:grid-cols-3">
-            <a className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-center text-xs text-zinc-300 transition hover:border-white/20" href={`https://www.geckoterminal.com/solana/pools/${pool.address}`} target="_blank" rel="noopener noreferrer">
-              GeckoTerminal ↗
-            </a>
-            <a className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-center text-xs text-zinc-300 transition hover:border-white/20" href={`https://solscan.io/account/${pool.address}`} target="_blank" rel="noopener noreferrer">
-              Solscan (pool) ↗
-            </a>
-            {pool.baseAddress && (
-              <a className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-center text-xs text-zinc-300 transition hover:border-white/20" href={`https://solscan.io/token/${pool.baseAddress}`} target="_blank" rel="noopener noreferrer">
-                Solscan (token) ↗
-              </a>
-            )}
-          </section>
+          </div>
+          <div className="text-right">
+            <div className="text-[11px] text-mute">Breakout Score</div>
+            <div className="num text-[34px] font-semibold leading-none" style={{ color: tc }}>{pool.score.toFixed(0)}</div>
+            <div className="text-[11px] font-medium" style={{ color: tc }}>{TIER_LABEL[pool.tier]}</div>
+          </div>
         </div>
+        <div className="num grid grid-cols-4 border-t border-line text-[11px]">
+          {[["FDV", usd(pool.fdvUsd)], ["Liquidity", usd(pool.liquidityUsd)], ["24h vol", usd(pool.volume.h24)], ["Vol/Liq", pool.velocity.toFixed(2) + "×"]].map(([l, v], i) => (
+            <div key={l} className={"px-3 py-2 sm:px-4 " + (i ? "border-l border-line" : "")}>
+              <div className="text-mute">{l}</div>
+              <div className="mt-0.5 text-[13px] text-ink">{v}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="border-t border-line px-3 py-3 sm:px-4">
+          <PriceChart candles={candles} loading={loading} />
+        </div>
+
+        <section className="border-t border-line px-4 py-4 sm:px-5" style={{ boxShadow: `inset 3px 0 0 ${tc}` }}>
+          <div className="text-[12px] font-semibold" style={{ color: tc }}>Why it&apos;s {verb}</div>
+          <h3 className="mt-1 font-serif text-[21px] leading-[1.2] text-ink">{pool.insight.insightHeadline}</h3>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-2">{pool.insight.insightSummary}</p>
+          <div className="mt-3 flex gap-2 rounded-[5px] border border-[#e8c98f] bg-[#fbf3e2] px-3 py-2 text-[12.5px] text-[#6b4a0e]">
+            <span className="font-semibold">Risk</span>
+            <span>{pool.insight.riskNote}</span>
+          </div>
+          <div className="mt-2 text-[11px] text-faint">Generated from live pool metrics: velocity, buyer flow, 5m/1h/6h/24h acceleration, pool age and liquidity depth.</div>
+        </section>
+
+        <Block title="4-factor Breakout Score" right={<span className="num text-[13px] font-semibold" style={{ color: tc }}>{pool.score.toFixed(1)} / 100</span>}>
+          <div className="space-y-3">
+            {FACTORS.map((f) => {
+              const v = pool.scores[f.key];
+              return (
+                <div key={f.key} className="grid grid-cols-[118px_1fr_32px] items-center gap-3">
+                  <div>
+                    <div className="text-[12.5px] text-ink">{f.label}</div>
+                    <div className="text-[10.5px] text-faint">weight {f.weight}</div>
+                  </div>
+                  <div>
+                    <div className="h-[6px] bg-[#ece9e1]"><div className="h-full bg-ink" style={{ width: v + "%" }} /></div>
+                    <div className="mt-1 truncate text-[10.5px] text-mute">{f.hint}</div>
+                  </div>
+                  <span className="num text-right text-[13px] font-semibold text-ink">{v}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-3 rounded-[5px] bg-sunk px-3 py-2 text-[11.5px] leading-snug text-mute">
+            {SCORE_DISCLAIMER} Score inputs: <Attribution />.
+          </div>
+        </Block>
+
+        <TokenSafety token={token} loading={loading} baseSymbol={pool.baseSymbol} />
+
+        <Block title="Buy / sell flow" right={<span className="text-[11px] text-faint">transactions · unique wallets</span>}>
+          <div className="space-y-3">
+            {frames.map(({ k, label }) => {
+              const t = pool.txns[k];
+              const tot = t.buys + t.sells;
+              return (
+                <div key={k} className="grid grid-cols-[30px_1fr_40px] items-center gap-3">
+                  <span className="num text-[12px] text-mute">{label}</span>
+                  <div>
+                    <FlowBar buys={t.buys} sells={t.sells} height={6} />
+                    <div className="num mt-1 flex justify-between text-[10.5px]">
+                      <span className="text-up">{compact(t.buys)} buys · {compact(t.buyers)} wallets</span>
+                      <span className="text-down">{compact(t.sells)} sells · {compact(t.sellers)} wallets</span>
+                    </div>
+                  </div>
+                  <span className="num text-right text-[12.5px] text-ink">{tot ? Math.round((t.buys / tot) * 100) : 50}%</span>
+                </div>
+              );
+            })}
+          </div>
+        </Block>
+
+        <Block title="Alpha card" right={<span className="text-[11px] text-faint">1200×630 PNG</span>}>
+          <canvas ref={canvasRef} className="aspect-[1200/630] w-full rounded-[4px] border border-line" />
+          <div className="mt-3 flex gap-2">
+            <button onClick={download} className="h-9 flex-1 rounded-[5px] bg-ink text-[13px] font-medium text-white hover:bg-black">Download PNG</button>
+            <button onClick={shareX} className="h-9 flex-1 rounded-[5px] border border-line text-[13px] font-medium text-ink hover:border-ink">Share on X</button>
+          </div>
+          {copied && <div className="mt-2 text-[12px] text-up">Card copied to clipboard — paste it into your post.</div>}
+        </Block>
+
+        <section className="border-t border-line px-4 py-4 sm:px-5">
+          <div className="grid grid-cols-3 gap-2">
+            <a className="rounded-[5px] border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://www.geckoterminal.com/solana/pools/${pool.address}`} target="_blank" rel="noopener noreferrer">GeckoTerminal ↗</a>
+            <a className="rounded-[5px] border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://solscan.io/account/${pool.address}`} target="_blank" rel="noopener noreferrer">Solscan pool ↗</a>
+            {pool.baseAddress ? (
+              <a className="rounded-[5px] border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://solscan.io/token/${pool.baseAddress}`} target="_blank" rel="noopener noreferrer">Solscan token ↗</a>
+            ) : <span />}
+          </div>
+          <div className="mt-3 pb-4 text-center"><Attribution /></div>
+        </section>
       </aside>
     </div>
   );
@@ -292,28 +266,28 @@ function yesNo(v: string | null): { label: string; good: boolean | null } {
 }
 
 function TokenSafety({ token, loading, baseSymbol }: { token: TokenInfo | null; loading: boolean; baseSymbol: string }) {
-  if (loading) return <div className="skeleton h-40 w-full rounded-2xl" />;
+  if (loading) return <div className="border-t border-line p-5"><div className="skeleton h-32 w-full" /></div>;
   if (!token)
     return (
-      <section className="card p-4 text-xs text-zinc-500">
-        <div className="text-sm font-semibold text-white">Token Safety &amp; Fundamentals</div>
-        <div className="mt-2">Token info for {"$" + baseSymbol} isn&apos;t available from the API right now.</div>
-      </section>
+      <Block title="Token safety & fundamentals">
+        <div className="text-[12.5px] text-mute">Token info for {"$" + baseSymbol} isn&apos;t available from the API right now.</div>
+      </Block>
     );
   const mint = yesNo(token.mintAuthority);
   const freeze = yesNo(token.freezeAuthority);
   const honeypot = token.isHoneypot ? token.isHoneypot.toLowerCase() : null;
   const gt = token.gtScore;
-  const gtColor = gt === null ? "#71717a" : gt >= 70 ? "#10b981" : gt >= 40 ? "#f59e0b" : "#f43f5e";
+  const gtColor = gt === null ? "#8a8e96" : gt >= 70 ? "#0b8f55" : gt >= 40 ? "#b7790f" : "#d1342b";
+  const G = "#0b8f55", R = "#d1342b";
   const cells: { label: string; value: string; color?: string }[] = [
     { label: "Holders", value: token.holdersCount !== null ? compact(token.holdersCount) : "—" },
-    { label: "Top 10 hold", value: token.top10HolderPct !== null ? token.top10HolderPct.toFixed(1) + "%" : "—", color: token.top10HolderPct !== null && token.top10HolderPct > 50 ? "#fb7185" : undefined },
-    { label: "Mint authority", value: mint.label, color: mint.good === null ? undefined : mint.good ? "#34d399" : "#fb7185" },
-    { label: "Freeze authority", value: freeze.label, color: freeze.good === null ? undefined : freeze.good ? "#34d399" : "#fb7185" },
+    { label: "Top 10 hold", value: token.top10HolderPct !== null ? token.top10HolderPct.toFixed(1) + "%" : "—", color: token.top10HolderPct !== null && token.top10HolderPct > 50 ? R : undefined },
+    { label: "Mint authority", value: mint.label, color: mint.good === null ? undefined : mint.good ? G : R },
+    { label: "Freeze authority", value: freeze.label, color: freeze.good === null ? undefined : freeze.good ? G : R },
     { label: "FDV", value: usd(token.fdvUsd) },
     { label: "Market cap", value: usd(token.marketCapUsd) },
   ];
-  if (honeypot && honeypot !== "unknown") cells.push({ label: "Honeypot", value: honeypot === "no" ? "No" : honeypot === "yes" ? "Yes" : honeypot, color: honeypot === "no" ? "#34d399" : "#fb7185" });
+  if (honeypot && honeypot !== "unknown") cells.push({ label: "Honeypot", value: honeypot === "no" ? "No" : honeypot === "yes" ? "Yes" : honeypot, color: honeypot === "no" ? G : R });
   if (token.developerHoldingPct !== null) cells.push({ label: "Dev holding", value: token.developerHoldingPct.toFixed(2) + "%" });
   const socials: { label: string; href: string }[] = [
     ...token.websites.map((w) => ({ label: w.replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 28), href: w })),
@@ -323,48 +297,42 @@ function TokenSafety({ token, loading, baseSymbol }: { token: TokenInfo | null; 
     ...(token.coingeckoCoinId ? [{ label: "CoinGecko page", href: "https://www.coingecko.com/en/coins/" + token.coingeckoCoinId }] : []),
   ];
   return (
-    <section className="card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="text-sm font-semibold text-white">Token Safety &amp; Fundamentals</div>
-          <div className="text-[11px] text-zinc-500">
-            {token.name ?? baseSymbol} · SPL token <span className="font-mono">{shortAddr(token.address)}</span>
-            {token.gtVerified ? <span className="ml-1.5 rounded border border-emerald-500/30 px-1 text-emerald-300">GT verified</span> : null}
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="text-[10px] uppercase tracking-wider text-zinc-500">GT Score</div>
-          <div className="font-mono text-2xl font-bold tabular-nums" style={{ color: gtColor }}>{gt !== null ? gt.toFixed(0) : "—"}</div>
-        </div>
+    <Block
+      title="Token safety & fundamentals"
+      right={
+        <span className="flex items-baseline gap-1.5 text-[11px] text-mute">
+          GT Score <span className="num text-[18px] font-semibold" style={{ color: gtColor }}>{gt !== null ? gt.toFixed(0) : "—"}</span>
+        </span>
+      }
+    >
+      <div className="-mt-1 mb-2 text-[11.5px] text-mute">
+        {token.name ?? baseSymbol} · SPL token <span className="num">{shortAddr(token.address)}</span>
+        {token.gtVerified ? <span className="ml-1.5 rounded-[3px] border border-up/40 px-1 text-up">GT verified</span> : null}
       </div>
-      {token.gtScoreDetails && (
-        <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
-          {Object.entries(token.gtScoreDetails).map(([k, v]) => (
-            <span key={k} className="rounded border border-white/[0.07] bg-white/[0.02] px-1.5 py-0.5 text-zinc-400">
-              {k} <span className="text-zinc-200">{Math.round(v)}</span>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="mt-3 grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums sm:grid-cols-4">
+      <div className="num grid grid-cols-2 border-l border-t border-line text-[11px] sm:grid-cols-4">
         {cells.map((c) => (
-          <div key={c.label} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
-            <div className="text-zinc-500">{c.label}</div>
-            <div className="text-sm" style={{ color: c.color ?? "#e4e4e7" }}>{c.value}</div>
+          <div key={c.label} className="border-b border-r border-line px-2.5 py-2">
+            <div className="text-mute">{c.label}</div>
+            <div className="mt-0.5 text-[13px]" style={{ color: c.color ?? "#15171c" }}>{c.value}</div>
           </div>
         ))}
       </div>
-      {token.description && <p className="mt-3 line-clamp-3 text-[12px] leading-relaxed text-zinc-400">{token.description}</p>}
-      {socials.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {socials.map((s) => (
-            <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-md border border-white/[0.08] px-2 py-1 text-[11px] text-zinc-300 transition hover:border-white/25">
-              {s.label} ↗
-            </a>
+      {token.gtScoreDetails && (
+        <div className="num mt-2.5 flex flex-wrap gap-1.5 text-[10.5px]">
+          {Object.entries(token.gtScoreDetails).map(([k, v]) => (
+            <span key={k} className="rounded-[3px] bg-sunk px-1.5 py-0.5 text-mute">{k} <span className="text-ink">{Math.round(v)}</span></span>
           ))}
         </div>
       )}
-      <div className="mt-3 text-[10px] text-zinc-600">GT Score, holders and authority flags as reported by the GeckoTerminal / CoinGecko onchain token info endpoint. Missing fields are shown as “—”.</div>
-    </section>
+      {token.description && <p className="mt-3 line-clamp-3 text-[12.5px] leading-relaxed text-ink-2">{token.description}</p>}
+      {socials.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {socials.map((s) => (
+            <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-[4px] border border-line px-2 py-1 text-[11.5px] text-ink-2 hover:border-ink">{s.label} ↗</a>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 text-[10.5px] text-faint">GT Score, holders and authority flags as reported by the GeckoTerminal / CoinGecko onchain token info endpoint. Missing fields show as “—”.</div>
+    </Block>
   );
 }

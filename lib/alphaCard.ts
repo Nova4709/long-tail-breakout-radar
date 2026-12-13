@@ -2,10 +2,21 @@ import type { RadarPool } from "./types";
 import { TIER_COLOR, TIER_LABEL, age, pct, price, usd } from "./format";
 
 /**
- * Draws a 1200x630 (OG / X card size) Alpha Card with pure Canvas 2D — no html2canvas.
+ * Draws a 1200x630 (OG / X card size) Alpha Card with pure Canvas 2D — "research note" styling.
  * Rendered at devicePixelRatio (min 2x) so it stays crisp when downloaded.
  */
 export function drawAlphaCard(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[] = []) {
+  render(canvas, p, sparkline);
+  if (typeof document !== "undefined" && document.fonts?.ready) document.fonts.ready.then(() => render(canvas, p, sparkline)).catch(() => {});
+}
+
+function fam(varName: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  return v ? v + ", " + fallback : fallback;
+}
+
+function render(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[]) {
   const W = 1200;
   const H = 630;
   const dpr = Math.max(2, Math.min(3, typeof window !== "undefined" ? window.devicePixelRatio || 2 : 2));
@@ -14,220 +25,178 @@ export function drawAlphaCard(canvas: HTMLCanvasElement, p: RadarPool, sparkline
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const SANS = fam("--font-plex-sans", '"IBM Plex Sans", ui-sans-serif, system-ui, Arial, sans-serif');
+  const MONO = fam("--font-plex-mono", '"IBM Plex Mono", ui-monospace, Menlo, monospace');
+  const SERIF = fam("--font-display", 'Georgia, "Times New Roman", serif');
+  const INK = "#15171c", MUTE = "#6a6f78", FAINT = "#9b9fa7", LINE = "#e2ded4", PAPER = "#f4f2ec";
+  const UPC = "#0b8f55", DNC = "#d1342b";
   const tierC = TIER_COLOR[p.tier];
-  const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, Arial, sans-serif';
-  const MONO = 'ui-monospace, "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
-  // background
-  ctx.fillStyle = "#07090d";
+  ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
-  const g1 = ctx.createRadialGradient(150, 0, 0, 150, 0, 700);
-  g1.addColorStop(0, "rgba(16,185,129,0.18)");
-  g1.addColorStop(1, "rgba(16,185,129,0)");
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, H);
-  const g2 = ctx.createRadialGradient(W, H, 0, W, H, 650);
-  g2.addColorStop(0, "rgba(6,182,212,0.14)");
-  g2.addColorStop(1, "rgba(6,182,212,0)");
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = "alphabetic";
 
-  // grid
-  ctx.strokeStyle = "rgba(255,255,255,0.035)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
-  for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
-
-  // radar rings (decor, right side), clipped to the card frame
-  ctx.save();
-  roundRect(ctx, 24, 24, W - 48, H - 48, 28);
-  ctx.clip();
-  ctx.translate(1010, 210);
-  for (let r = 40; r <= 200; r += 40) {
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(16,185,129,${0.22 - r / 1200})`; ctx.stroke();
-  }
-  const sweep = ctx.createLinearGradient(0, 0, 200, -120);
-  sweep.addColorStop(0, "rgba(16,185,129,0.35)");
-  sweep.addColorStop(1, "rgba(16,185,129,0)");
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 200, -Math.PI / 4, -Math.PI / 4 + 0.6); ctx.closePath();
-  ctx.fillStyle = sweep; ctx.fill();
-  ctx.restore();
-
-  // frame
-  roundRect(ctx, 24, 24, W - 48, H - 48, 28);
-  ctx.strokeStyle = "rgba(255,255,255,0.10)";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // header
-  ctx.fillStyle = "#10b981";
-  ctx.beginPath(); ctx.arc(70, 78, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "rgba(16,185,129,0.25)";
-  ctx.beginPath(); ctx.arc(70, 78, 14, 0, Math.PI * 2); ctx.fill();
-  ctx.font = `700 20px ${MONO}`;
-  ctx.fillStyle = "#e6edf3";
-  ctx.textBaseline = "middle";
-  ctx.fillText(spaced("LONG-TAIL BREAKOUT RADAR"), 96, 79);
-  ctx.font = `500 17px ${SANS}`;
-  ctx.fillStyle = "#71717a";
+  // masthead band
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, W, 64);
+  // logo mark
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(48, 20, 5, 24);
+  ctx.globalAlpha = 0.8; ctx.fillRect(57, 29, 5, 15);
+  ctx.globalAlpha = 0.6; ctx.fillRect(66, 35, 5, 9);
+  ctx.globalAlpha = 1; ctx.fillStyle = "#e4572e"; ctx.fillRect(75, 14, 5, 30);
+  ctx.fillStyle = PAPER;
+  ctx.font = `400 30px ${SERIF}`;
+  ctx.fillText("Long-Tail", 96, 43);
+  const lw = ctx.measureText("Long-Tail").width;
+  ctx.font = `500 18px ${SANS}`;
+  ctx.fillStyle = "#c9c5bb";
+  ctx.fillText("Breakout Radar · Solana", 96 + lw + 10, 42);
   ctx.textAlign = "right";
-  ctx.fillText(`ALPHA CARD · ${new Date().toUTCString().slice(5, 22)} UTC`, W - 64, 79);
+  ctx.font = `500 15px ${MONO}`;
+  ctx.fillStyle = "#c9c5bb";
+  ctx.fillText(new Date().toUTCString().slice(5, 22) + " UTC", W - 48, 40);
   ctx.textAlign = "left";
 
-  // token monogram
-  let hue = 0;
-  for (const ch of p.baseSymbol) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
-  const mg = ctx.createLinearGradient(64, 130, 160, 226);
-  mg.addColorStop(0, `hsl(${hue} 70% 40%)`);
-  mg.addColorStop(1, `hsl(${(hue + 60) % 360} 70% 22%)`);
-  ctx.fillStyle = mg;
-  ctx.beginPath(); ctx.arc(112, 178, 46, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = 2; ctx.stroke();
-  ctx.font = `800 30px ${MONO}`;
+  // token monogram (square-ish)
+  let hh = 0;
+  for (const ch of p.baseSymbol) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0;
+  const bgs = ["#1f2a44", "#3b2f2a", "#24403a", "#41304a", "#2d3a4d", "#4a3a22", "#203a4a", "#3d2b33"];
+  ctx.fillStyle = bgs[hh % bgs.length];
+  ctx.beginPath(); ctx.arc(88, 138, 40, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#fff";
+  ctx.font = `600 28px ${SANS}`;
   ctx.textAlign = "center";
-  ctx.fillText(p.baseSymbol.slice(0, 2).toUpperCase(), 112, 180);
+  ctx.fillText(p.baseSymbol.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || "?", 88, 148);
   ctx.textAlign = "left";
 
-  // name
-  ctx.font = `800 60px ${SANS}`;
-  ctx.fillStyle = "#ffffff";
-  const sym = "$" + p.baseSymbol.slice(0, 14);
-  ctx.fillText(sym, 182, 160);
-  const symW = ctx.measureText(sym).width;
-  ctx.font = `500 26px ${SANS}`;
-  ctx.fillStyle = "#71717a";
-  ctx.fillText(`/ ${p.quoteSymbol}`, 182 + symW + 14, 166);
-  ctx.font = `500 22px ${SANS}`;
-  ctx.fillStyle = "#a1a1aa";
-  ctx.fillText(`${truncate(p.baseName, 34)}  ·  ${p.dexName}  ·  age ${age(p.ageHours)}`, 184, 214);
+  // headline
+  ctx.fillStyle = INK;
+  ctx.font = `400 76px ${SERIF}`;
+  const sym = "$" + p.baseSymbol.slice(0, 12);
+  ctx.fillText(sym, 148, 162);
+  const sw = ctx.measureText(sym).width;
+  ctx.font = `400 26px ${SANS}`;
+  ctx.fillStyle = FAINT;
+  ctx.fillText("/ " + p.quoteSymbol, 148 + sw + 14, 160);
+  ctx.font = `400 20px ${SANS}`;
+  ctx.fillStyle = MUTE;
+  ctx.fillText(`${truncate(p.baseName, 30)} · ${p.dexName} · pool age ${age(p.ageHours)}`, 150, 196);
 
-  // score badge
-  const bx = 64, by = 262, bw = 330, bh = 150;
-  roundRect(ctx, bx, by, bw, bh, 22);
-  ctx.fillStyle = hexA(tierC, 0.1); ctx.fill();
-  ctx.strokeStyle = hexA(tierC, 0.55); ctx.lineWidth = 2; ctx.stroke();
-  ctx.font = `600 16px ${MONO}`;
-  ctx.fillStyle = hexA(tierC, 0.9);
-  ctx.fillText(spaced("BREAKOUT SCORE"), bx + 26, by + 34);
-  ctx.font = `800 84px ${MONO}`;
-  ctx.fillStyle = tierC;
-  ctx.fillText(p.score.toFixed(0), bx + 22, by + 100);
-  const sw = ctx.measureText(p.score.toFixed(0)).width;
-  ctx.font = `600 26px ${MONO}`;
-  ctx.fillStyle = "#71717a";
-  ctx.fillText("/100", bx + 30 + sw, by + 112);
-  ctx.font = `800 20px ${MONO}`;
-  ctx.fillStyle = tierC;
+  // score block (right)
   ctx.textAlign = "right";
-  ctx.fillText(TIER_LABEL[p.tier].toUpperCase(), bx + bw - 24, by + 34);
+  ctx.font = `500 16px ${SANS}`;
+  ctx.fillStyle = MUTE;
+  ctx.fillText("Breakout Score", W - 48, 104);
+  ctx.font = `600 96px ${MONO}`;
+  ctx.fillStyle = tierC;
+  ctx.fillText(p.score.toFixed(0), W - 104, 190);
+  ctx.font = `500 26px ${MONO}`;
+  ctx.fillStyle = FAINT;
+  ctx.fillText("/100", W - 48, 190);
+  ctx.font = `600 17px ${SANS}`;
+  ctx.fillStyle = tierC;
+  ctx.fillText(TIER_LABEL[p.tier], W - 48, 218);
   ctx.textAlign = "left";
-  // score bar
-  roundRect(ctx, bx + 26, by + bh - 22, bw - 52, 6, 3); ctx.fillStyle = "rgba(255,255,255,0.08)"; ctx.fill();
-  roundRect(ctx, bx + 26, by + bh - 22, ((bw - 52) * p.score) / 100, 6, 3); ctx.fillStyle = tierC; ctx.fill();
 
-  // metric grid
+  // insight line
+  ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+  hline(ctx, 48, W - 48, 240.5);
+  ctx.fillStyle = tierC;
+  ctx.fillRect(48, 258, 4, 46);
+  ctx.font = `italic 400 30px ${SERIF}`;
+  ctx.fillStyle = INK;
+  ctx.fillText(truncateW(ctx, p.insight.insightHeadline, W - 140), 66, 290);
+
+  // metric table
   const metrics: [string, string, string?][] = [
-    ["PRICE", price(p.priceUsd)],
-    ["24H CHANGE", pct(p.change.h24), p.change.h24 >= 0 ? "#10b981" : "#f43f5e"],
-    ["LIQUIDITY", usd(p.liquidityUsd)],
-    ["24H VOLUME", usd(p.volume.h24)],
-    ["VOL / LIQ VELOCITY", p.velocity.toFixed(2) + "x", "#f59e0b"],
-    ["1H BUY RATIO", Math.round(p.buyRatio1h * 100) + "%", p.buyRatio1h >= 0.5 ? "#10b981" : "#f43f5e"],
+    ["Price", price(p.priceUsd)],
+    ["24h change", pct(p.change.h24), p.change.h24 >= 0 ? UPC : DNC],
+    ["Liquidity", usd(p.liquidityUsd)],
+    ["24h volume", usd(p.volume.h24)],
+    ["Vol / Liq", p.velocity.toFixed(2) + "×"],
+    ["1h buy ratio", Math.round(p.buyRatio1h * 100) + "%", p.buyRatio1h >= 0.5 ? UPC : DNC],
   ];
-  const gx = 424, gy = 262, cw = 236, ch = 72, gap = 6;
-  metrics.forEach(([label, val, col], i) => {
-    const cx = gx + (i % 3) * (cw + gap);
-    const cy = gy + Math.floor(i / 3) * (ch + gap);
-    roundRect(ctx, cx, cy, cw, ch, 14);
-    ctx.fillStyle = "rgba(13,17,23,0.92)"; ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1; ctx.stroke();
-    ctx.font = `600 13px ${MONO}`;
-    ctx.fillStyle = "#71717a";
-    ctx.fillText(label, cx + 16, cy + 22);
-    ctx.font = `700 28px ${MONO}`;
-    ctx.fillStyle = col ?? "#e6edf3";
-    ctx.fillText(val, cx + 16, cy + 51);
+  const ty = 330, cw = (W - 96) / 6;
+  hline(ctx, 48, W - 48, ty + 0.5);
+  hline(ctx, 48, W - 48, ty + 90.5);
+  metrics.forEach(([l, v, c], i) => {
+    const x = 48 + i * cw;
+    if (i) { ctx.beginPath(); ctx.moveTo(x + 0.5, ty); ctx.lineTo(x + 0.5, ty + 90); ctx.stroke(); }
+    ctx.font = `500 15px ${SANS}`;
+    ctx.fillStyle = MUTE;
+    ctx.fillText(l, x + 16, ty + 32);
+    ctx.font = `600 28px ${MONO}`;
+    ctx.fillStyle = c ?? INK;
+    ctx.fillText(v, x + 16, ty + 70);
   });
 
-  // sub scores
-  const subs: [string, number, string][] = [
-    ["VELOCITY", p.scores.velocity, "#f59e0b"],
-    ["BUYER FLOW", p.scores.buyerFlow, "#10b981"],
-    ["MOMENTUM", p.scores.momentum, "#06b6d4"],
-    ["LIQ HEALTH", p.scores.liquidityHealth, "#a78bfa"],
+  // factor bars (left) + sparkline (right)
+  const subs: [string, number][] = [
+    ["Velocity", p.scores.velocity],
+    ["Buyer flow", p.scores.buyerFlow],
+    ["Momentum", p.scores.momentum],
+    ["Liquidity health", p.scores.liquidityHealth],
   ];
-  const sy = 446;
-  const segW = (W - 128 - 3 * 18) / 4;
-  subs.forEach(([label, v, c], i) => {
-    const sx = 64 + i * (segW + 18);
-    ctx.font = `600 13px ${MONO}`;
-    ctx.fillStyle = "#a1a1aa";
-    ctx.fillText(label, sx, sy);
+  subs.forEach(([l, v], i) => {
+    const y = 456 + i * 26;
+    ctx.font = `500 15px ${SANS}`;
+    ctx.fillStyle = MUTE;
+    ctx.fillText(l, 48, y);
+    ctx.fillStyle = "#e6e2d8";
+    ctx.fillRect(196, y - 10, 300, 8);
+    ctx.fillStyle = INK;
+    ctx.fillRect(196, y - 10, (300 * v) / 100, 8);
+    ctx.font = `600 15px ${MONO}`;
     ctx.textAlign = "right";
-    ctx.fillStyle = c;
-    ctx.fillText(String(v), sx + segW, sy);
+    ctx.fillText(String(v), 548, y);
     ctx.textAlign = "left";
-    roundRect(ctx, sx, sy + 14, segW, 8, 4); ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fill();
-    roundRect(ctx, sx, sy + 14, Math.max(8, (segW * v) / 100), 8, 4); ctx.fillStyle = c; ctx.fill();
   });
-
-  // sparkline
+  ctx.font = `500 13px ${SANS}`;
+  ctx.fillStyle = FAINT;
+  ctx.fillText("24h price, hourly", 600, 438);
   if (sparkline.length > 1) {
-    const sx0 = 64, sx1 = W - 64, sy0 = 492, sy1 = 540;
+    const x0 = 600, x1 = W - 48, y0 = 450, y1 = 540;
     const lo = Math.min(...sparkline), hi = Math.max(...sparkline);
     const span = hi - lo || 1;
-    const col = sparkline[sparkline.length - 1] >= sparkline[0] ? "#10b981" : "#f43f5e";
+    const col = sparkline[sparkline.length - 1] >= sparkline[0] ? UPC : DNC;
+    ctx.setLineDash([3, 4]);
+    hline(ctx, x0, x1, y1 - ((sparkline[0] - lo) / span) * (y1 - y0));
+    ctx.setLineDash([]);
     ctx.beginPath();
     sparkline.forEach((v, i) => {
-      const x = sx0 + (i / (sparkline.length - 1)) * (sx1 - sx0);
-      const y = sy1 - ((v - lo) / span) * (sy1 - sy0);
+      const x = x0 + (i / (sparkline.length - 1)) * (x1 - x0);
+      const y = y1 - ((v - lo) / span) * (y1 - y0);
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
     });
     ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.stroke();
-    ctx.lineTo(sx1, sy1); ctx.lineTo(sx0, sy1); ctx.closePath();
-    const sg = ctx.createLinearGradient(0, sy0, 0, sy1);
-    sg.addColorStop(0, hexA(col, 0.25)); sg.addColorStop(1, hexA(col, 0));
-    ctx.fillStyle = sg; ctx.fill();
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
   }
 
   // footer
-  ctx.strokeStyle = "rgba(255,255,255,0.08)";
-  ctx.beginPath(); ctx.moveTo(64, 556.5); ctx.lineTo(W - 64, 556.5); ctx.stroke();
-  ctx.font = `600 15px ${MONO}`;
-  ctx.fillStyle = "#a1a1aa";
-  ctx.fillText("Data: CoinGecko API / GeckoTerminal · Score by Long-Tail Breakout Radar", 64, 578);
+  hline(ctx, 48, W - 48, 568.5);
+  ctx.font = `500 14px ${SANS}`;
+  ctx.fillStyle = MUTE;
+  ctx.fillText("Data: CoinGecko API / GeckoTerminal · Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.", 48, 594);
+  ctx.font = `500 13px ${MONO}`;
+  ctx.fillStyle = FAINT;
+  ctx.fillText(`pool ${p.address.slice(0, 6)}…${p.address.slice(-6)}`, 48, 614);
   ctx.textAlign = "right";
-  ctx.fillStyle = "#52525b";
-  ctx.font = `500 14px ${MONO}`;
-  ctx.fillText(`pool ${p.address.slice(0, 6)}…${p.address.slice(-6)}  ·  NFA`, W - 64, 578);
+  ctx.fillText("Not financial advice · @Nova_lyn90", W - 48, 614);
   ctx.textAlign = "left";
-  ctx.font = `500 12.5px ${SANS}`;
-  ctx.fillStyle = "#71717a";
-  ctx.fillText("Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.", 64, 598);
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
-}
-
-function hexA(hex: string, a: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
-
-function spaced(s: string) {
-  return s.split("").join(String.fromCharCode(8202));
+function hline(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number) {
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
 }
 
 function truncate(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+
+function truncateW(ctx: CanvasRenderingContext2D, s: string, w: number) {
+  if (ctx.measureText(s).width <= w) return s;
+  let t = s;
+  while (t.length > 4 && ctx.measureText(t + "…").width > w) t = t.slice(0, -1);
+  return t + "…";
 }

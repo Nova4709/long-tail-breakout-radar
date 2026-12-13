@@ -5,10 +5,10 @@
 export const SCORE_DISCLAIMER = "Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.";
 
 export default function Attribution({ className = "", compact = false }: { className?: string; compact?: boolean }) {
-  const link = "underline decoration-white/20 underline-offset-2 transition hover:text-emerald-300 hover:decoration-emerald-400/60";
+  const link = "underline decoration-line-strong underline-offset-2 transition hover:text-ink hover:decoration-ink";
   return (
-    <span className={"text-[11px] text-zinc-500 " + className}>
-      {compact ? "Data: " : "On-chain data provided by "}
+    <span className={"text-[11px] text-mute " + className}>
+      {compact ? "Data: " : "Onchain data provided by "}
       <a href="https://www.geckoterminal.com" target="_blank" rel="noopener noreferrer" className={link}>
         GeckoTerminal
       </a>

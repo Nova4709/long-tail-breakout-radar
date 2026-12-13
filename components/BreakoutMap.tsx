@@ -1,14 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RadarPool } from "@/lib/types";
-import { TIER_COLOR, age, pct, price, usd } from "@/lib/format";
-import { TierPill } from "./ui";
-import Attribution from "./Attribution";
-
-const W = 1000;
-const H = 400;
-const PAD = { l: 52, r: 18, t: 18, b: 40 };
+import { TIER_COLOR, TIER_LABEL, age, pct, price, usd } from "@/lib/format";
 
 export default function BreakoutMap(props: {
   pools: RadarPool[];
@@ -18,9 +12,22 @@ export default function BreakoutMap(props: {
   loading: boolean;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [tip, setTip] = useState<{ p: RadarPool; x: number; y: number } | null>(null);
+  const [W, setW] = useState(900);
+  const [hover, setHover] = useState<RadarPool | null>(null);
 
-  const { pts, ticks } = useMemo(() => {
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(300, el.clientWidth)));
+    ro.observe(el);
+    setW(Math.max(300, el.clientWidth));
+    return () => ro.disconnect();
+  }, [props.loading]);
+
+  const H = Math.round(Math.min(440, Math.max(300, W * 0.52)));
+  const PAD = { l: 36, r: 12, t: 14, b: 34 };
+
+  const geo = useMemo(() => {
     const ps = props.pools.filter((p) => p.liquidityUsd > 0);
     const minL = Math.max(1000, Math.min(...ps.map((p) => p.liquidityUsd), 1e4));
     const maxL = Math.max(...ps.map((p) => p.liquidityUsd), 1e6);
@@ -29,106 +36,115 @@ export default function BreakoutMap(props: {
     const maxV = Math.max(...ps.map((p) => p.volume.h24), 1);
     const x = (l: number) => PAD.l + ((Math.log10(Math.max(l, 10 ** lo)) - lo) / (hi - lo || 1)) * (W - PAD.l - PAD.r);
     const y = (s: number) => PAD.t + (1 - s / 100) * (H - PAD.t - PAD.b);
-    const pts = ps
-      .map((p) => ({ p, cx: x(p.liquidityUsd), cy: y(p.score), r: 4 + Math.sqrt(p.volume.h24 / maxV) * 20 }))
-      .sort((a, b) => b.r - a.r);
+    const pts = ps.map((p) => ({ p, cx: x(p.liquidityUsd), cy: y(p.score), r: 2.5 + Math.sqrt(p.volume.h24 / maxV) * 5 })).sort((a, b) => a.p.score - b.p.score);
     const ticks: { x: number; label: string }[] = [];
-    for (let e = lo; e <= hi; e++) ticks.push({ x: x(10 ** e), label: usd(10 ** e) });
-    return { pts, ticks, y };
-  }, [props.pools]);
+    const tl = (e: number) => (e >= 9 ? "$" + 10 ** (e - 9) + "B" : e >= 6 ? "$" + 10 ** (e - 6) + "M" : e >= 3 ? "$" + 10 ** (e - 3) + "K" : "$" + 10 ** e);
+    for (let e = lo; e <= hi; e++) ticks.push({ x: x(10 ** e), label: tl(e) });
+    // labels: top 4 by score, greedy collision avoidance
+    const placed: { x: number; y: number; w: number }[] = [];
+    const labels: { x: number; y: number; t: string; anchor: "start" | "end" }[] = [];
+    for (const pt of pts.slice().sort((a, b) => b.p.score - a.p.score).slice(0, 6)) {
+      if (labels.length >= 4) break;
+      const t = pt.p.baseSymbol.slice(0, 9);
+      const w = t.length * 6.4 + 4;
+      const right = pt.cx + 8 + w < W - PAD.r;
+      const lx = right ? pt.cx + 7 : pt.cx - 7;
+      const ly = pt.cy + 3.5;
+      const x0 = right ? lx : lx - w;
+      if (placed.some((b) => Math.abs(b.y - ly) < 12 && x0 < b.x + b.w && x0 + w > b.x)) continue;
+      placed.push({ x: x0, y: ly, w });
+      labels.push({ x: lx, y: ly, t, anchor: right ? "start" : "end" });
+    }
+    return { pts, ticks, y, labels };
+  }, [props.pools, W, H, PAD.l, PAD.r, PAD.t, PAD.b]);
 
-  const yOf = (s: number) => PAD.t + (1 - s / 100) * (H - PAD.t - PAD.b);
-
-  const move = (p: RadarPool, e: React.MouseEvent) => {
-    const r = wrap.current?.getBoundingClientRect();
-    if (!r) return;
-    setTip({ p, x: e.clientX - r.left, y: e.clientY - r.top });
-    props.onHover(p.address);
-  };
+  const hp = hover ?? (props.highlight ? props.pools.find((p) => p.address === props.highlight) ?? null : null);
+  const hpPt = hp ? geo.pts.find((x) => x.p.address === hp.address) : null;
 
   return (
-    <section className="card min-w-0 p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="p-3 sm:p-4">
+      <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <div className="text-sm font-semibold text-white">Breakout Map</div>
-          <div className="text-[11px] text-zinc-500">Liquidity (log) × Breakout Score · bubble = 24h volume · click to inspect</div>
-          <Attribution className="block" />
+          <div className="font-serif text-[20px] leading-tight text-ink">Liquidity vs. score</div>
+          <div className="text-[12px] text-mute">Each dot is a pool · x = liquidity (log) · y = Breakout Score · size = 24h volume</div>
         </div>
-        <div className="flex flex-wrap gap-3 font-mono text-[10px] text-zinc-500">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-2">
           {Object.entries(TIER_COLOR).map(([k, c]) => (
-            <span key={k} className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: c }} />
-              {k}
-            </span>
+            <span key={k} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{TIER_LABEL[k]}</span>
           ))}
         </div>
       </div>
-      <div ref={wrap} className="relative" onMouseLeave={() => { setTip(null); props.onHover(null); }}>
+      <div ref={wrap} className="relative w-full" onMouseLeave={() => { setHover(null); props.onHover(null); }}>
         {props.loading ? (
-          <div className="skeleton aspect-[5/2] w-full" />
+          <div className="skeleton h-[320px] w-full" />
         ) : (
-          <div className="overflow-x-auto scrollbar-thin"><svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[640px] select-none" role="img" aria-label="Breakout scatter map">
-            {/* tier bands */}
-            <rect x={PAD.l} y={yOf(100)} width={W - PAD.l - PAD.r} height={yOf(75) - yOf(100)} fill="#10b981" opacity="0.05" />
-            <rect x={PAD.l} y={yOf(75)} width={W - PAD.l - PAD.r} height={yOf(55) - yOf(75)} fill="#f59e0b" opacity="0.035" />
-            {[0, 25, 35, 55, 75, 100].map((s) => (
+          <svg width={W} height={H} className="block select-none" role="img" aria-label="Liquidity versus Breakout Score plot">
+            <rect x={PAD.l} y={PAD.t} width={W - PAD.l - PAD.r} height={geo.y(75) - PAD.t} fill="#e4572e" opacity="0.045" />
+            {[0, 25, 50, 75, 100].map((s) => (
               <g key={s}>
-                <line x1={PAD.l} x2={W - PAD.r} y1={yOf(s)} y2={yOf(s)} stroke="rgba(255,255,255,0.06)" strokeDasharray={s === 75 || s === 55 || s === 35 ? "4 4" : undefined} />
-                <text x={PAD.l - 8} y={yOf(s) + 3} textAnchor="end" className="fill-zinc-500 font-mono" fontSize="11">{s}</text>
+                <line x1={PAD.l} x2={W - PAD.r} y1={geo.y(s)} y2={geo.y(s)} stroke={s === 75 ? "#e4572e" : "#e7e3da"} strokeOpacity={s === 75 ? 0.5 : 1} strokeDasharray={s === 75 ? "3 3" : undefined} />
+                <text x={PAD.l - 6} y={geo.y(s) + 3.5} textAnchor="end" fontSize="10.5" fill="#8a8e96" className="num">{s}</text>
               </g>
             ))}
-            <text x={W - PAD.r - 4} y={yOf(75) - 6} textAnchor="end" fontSize="10" className="font-mono" fill="#10b981" opacity="0.8">BREAKOUT ZONE</text>
-            {ticks.map((t) => (
+            <text x={W - PAD.r - 2} y={geo.y(75) - 5} textAnchor="end" fontSize="10.5" fill="#e4572e">Breakout zone 75+</text>
+            {geo.ticks.map((t, ti) => (
               <g key={t.label}>
-                <line x1={t.x} x2={t.x} y1={PAD.t} y2={H - PAD.b} stroke="rgba(255,255,255,0.04)" />
-                <text x={t.x} y={H - PAD.b + 18} textAnchor="middle" fontSize="11" className="fill-zinc-500 font-mono">{t.label}</text>
+                <line x1={t.x} x2={t.x} y1={PAD.t} y2={H - PAD.b} stroke="#efece5" />
+                <line x1={t.x} x2={t.x} y1={H - PAD.b} y2={H - PAD.b + 4} stroke="#b9b4a8" />
+                <text x={t.x} y={H - PAD.b + 16} textAnchor={ti === geo.ticks.length - 1 ? "end" : "middle"} fontSize="10.5" fill="#8a8e96" className="num">{t.label}</text>
               </g>
             ))}
-            <text x={(W + PAD.l) / 2} y={H - 4} textAnchor="middle" fontSize="10" className="fill-zinc-600 font-mono">LIQUIDITY USD →</text>
-            {pts.map(({ p, cx, cy, r }) => {
+            <line x1={PAD.l} x2={W - PAD.r} y1={H - PAD.b} y2={H - PAD.b} stroke="#b9b4a8" />
+            <text x={W - PAD.r} y={H - 3} textAnchor="end" fontSize="10.5" fill="#8a8e96">Liquidity (USD, log)</text>
+            {hpPt && (
+              <g pointerEvents="none">
+                <line x1={hpPt.cx} x2={hpPt.cx} y1={PAD.t} y2={H - PAD.b} stroke="#15171c" strokeOpacity="0.35" strokeDasharray="2 3" />
+                <line x1={PAD.l} x2={W - PAD.r} y1={hpPt.cy} y2={hpPt.cy} stroke="#15171c" strokeOpacity="0.35" strokeDasharray="2 3" />
+              </g>
+            )}
+            {geo.pts.map(({ p, cx, cy, r }) => {
               const c = TIER_COLOR[p.tier];
-              const hl = props.highlight === p.address;
+              const on = hp?.address === p.address;
               return (
-                <g key={p.address} className="cursor-pointer" onMouseMove={(e) => move(p, e)} onClick={() => props.onPick(p)}>
-                  {hl && <circle cx={cx} cy={cy} r={r + 6} fill="none" stroke={c} strokeOpacity="0.6" />}
-                  <circle cx={cx} cy={cy} r={r} fill={c} fillOpacity={hl ? 0.55 : 0.22} stroke={c} strokeOpacity={0.9} strokeWidth={hl ? 2 : 1} />
-                  {(p.score >= 75 || r > 16) && (
-                    <text x={cx} y={cy - r - 4} textAnchor="middle" fontSize="10" className="pointer-events-none font-mono" fill="#e4e4e7">
-                      {p.baseSymbol.slice(0, 10)}
-                    </text>
-                  )}
-                </g>
+                <circle
+                  key={p.address}
+                  cx={cx}
+                  cy={cy}
+                  r={on ? r + 2 : r}
+                  fill={c}
+                  fillOpacity={on ? 1 : 0.78}
+                  stroke={on ? "#15171c" : "#ffffff"}
+                  strokeWidth={on ? 1.5 : 1}
+                  className="cursor-pointer"
+                  onMouseEnter={() => { setHover(p); props.onHover(p.address); }}
+                  onClick={() => props.onPick(p)}
+                />
               );
             })}
-          </svg></div>
+            {geo.labels.map((l) => (
+              <text key={l.t + l.x} x={l.x} y={l.y} textAnchor={l.anchor} fontSize="11" fontWeight="600" fill="#15171c" pointerEvents="none" stroke="#ffffff" strokeWidth="3" paintOrder="stroke">{l.t}</text>
+            ))}
+          </svg>
         )}
-        {tip && (
+        {hp && hpPt && (
           <div
-            className="pointer-events-none absolute z-20 w-60 rounded-xl border border-white/10 bg-[#0b0f15]/95 p-3 text-xs shadow-2xl shadow-black/70 backdrop-blur"
-            style={{
-              left: Math.min(tip.x + 14, (wrap.current?.clientWidth ?? 600) - 250),
-              top: Math.max(tip.y - 10, 0),
-            }}
+            className="pointer-events-none absolute z-20 w-[210px] rounded-[5px] border border-line bg-white p-2.5 text-[12px] shadow-[0_10px_28px_-12px_rgba(21,23,28,0.35)]"
+            style={{ left: Math.min(Math.max(hpPt.cx + 12, 0), W - 216), top: Math.max(0, Math.min(hpPt.cy - 20, H - 150)) }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="truncate font-semibold text-white">
-                {tip.p.baseSymbol}<span className="text-zinc-500"> / {tip.p.quoteSymbol}</span>
-              </div>
-              <TierPill tier={tip.p.tier} score={tip.p.score} />
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="truncate font-semibold text-ink">{hp.baseSymbol} <span className="font-normal text-faint">/ {hp.quoteSymbol}</span></span>
+              <span className="num font-semibold" style={{ color: TIER_COLOR[hp.tier] }}>{hp.score.toFixed(0)}</span>
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">{tip.p.dexName} · age {age(tip.p.ageHours)}</div>
-            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-mono tabular-nums text-[11px]">
-              <span className="text-zinc-500">Price</span><span className="text-right text-zinc-200">{price(tip.p.priceUsd)}</span>
-              <span className="text-zinc-500">24h</span><span className={"text-right " + (tip.p.change.h24 >= 0 ? "text-emerald-400" : "text-rose-400")}>{pct(tip.p.change.h24)}</span>
-              <span className="text-zinc-500">Liquidity</span><span className="text-right text-zinc-200">{usd(tip.p.liquidityUsd)}</span>
-              <span className="text-zinc-500">24h Vol</span><span className="text-right text-zinc-200">{usd(tip.p.volume.h24)}</span>
-              <span className="text-zinc-500">Velocity</span><span className="text-right text-amber-300">{tip.p.velocity.toFixed(2)}x</span>
-              <span className="text-zinc-500">1h Buys</span><span className="text-right text-zinc-200">{Math.round(tip.p.buyRatio1h * 100)}%</span>
+            <div className="text-[11px] text-mute">{hp.dexName} · age {age(hp.ageHours)}</div>
+            <div className="num mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
+              <span className="text-mute">Price</span><span className="text-right text-ink">{price(hp.priceUsd)}</span>
+              <span className="text-mute">24h</span><span className={"text-right " + (hp.change.h24 >= 0 ? "text-up" : "text-down")}>{pct(hp.change.h24)}</span>
+              <span className="text-mute">Liquidity</span><span className="text-right text-ink">{usd(hp.liquidityUsd)}</span>
+              <span className="text-mute">24h vol</span><span className="text-right text-ink">{usd(hp.volume.h24)}</span>
             </div>
-            <div className="mt-2 border-t border-white/[0.06] pt-2 text-[11px] leading-snug text-zinc-300">{tip.p.insight.insightSnippet}</div>
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }
