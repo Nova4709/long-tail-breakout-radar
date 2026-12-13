@@ -15,12 +15,13 @@ plain English**, so you see *what the numbers mean*, not just the numbers.
 
 | Feature | What you get |
 |---|---|
-| **Desk note (live briefing)** | An editorial side panel that summarises the market right now: how many pools are in the breakout zone, which DEX is leading the heat, how many fresh (<48h) pools are heating up, average & median turnover, and the strongest buyer-dominated pool. |
+| **Overview (live briefing)** | A hero story written from the live data ("N pools are breaking out on Solana right now. <DEX> is leading the heat."), a score-distribution chart, KPI row and top-breakout cards, plus a summary of the market right now: how many pools are in the breakout zone, which DEX is leading the heat, how many fresh (<48h) pools are heating up, average & median turnover, and the strongest buyer-dominated pool. |
 | **"Why it's breaking out" insight engine** | Every pool gets an auto-generated `insightHeadline`, `insightSummary` and `riskNote`, synthesised deterministically from real metrics — velocity ratio, buyer-wallet dominance, 5m/1h/6h/24h acceleration, pool age and liquidity depth. Shown in the inspector, as a 1-line snippet on the top breakout cards, scanner rows and map tooltips. |
 | **"What changed since last refresh"** | On every refresh the client diffs the two snapshots: new pools entering the 75+ breakout zone, biggest score jump/drop, pools falling out of the zone, and pools newly on the radar. |
 | **4-factor Breakout Score (0–100)** | Velocity 32% · Buyer Flow 26% · Momentum 24% · Liquidity Health 18%, with dust-pool damping and a fresh-pool discovery bonus. Tiers: Breakout (75+), Heating (55–74), Watch (35–54), Cooling. |
 | **Breakout Leaderboard** | The hero view: ranked pools with real token icons, price, 5m/1h/24h %, a 24h price-path sparkline (rebuilt from the API's 24h/6h/1h/5m change fields), volume, liquidity, Vol/Liq, 1h buy flow and score bar. Sort by any column. |
 | **Heat grid (venue × pool age)** | Average Breakout Score per DEX × age bucket (<6h, 6–48h, 2–14d, 14d+), with pool count and strongest token per cell. Tap a cell to filter the leaderboard. |
+| **Launches (<48h)** | Every pool created in the last 48 hours as cards grouped by age (<6h, 6–48h) with liquidity, volume, wallet and buy/sell flow. |
 | **Watchlist** | Star any pool; saved in your browser (localStorage), with a Watchlist-only filter. |
 | **Liquidity vs. score plot** | Secondary tab: log-liquidity × score with gridlines, crosshair tooltip and collision-free labels. |
 | **Filters & search** | Filter by signal tier, DEX, liquidity band and pool age; search any Solana token / pool. |
@@ -154,7 +155,7 @@ This is a **100% greenfield project — the entire codebase was started and buil
 hackathon window. Nothing was carried over from a prior project. Everything in this repository was built during the
 hackathon:
 
-- Next.js 16 App Router app, Tailwind v4 "research desk" UI (IBM Plex + Instrument Serif), mobile-responsive layout
+- Next.js 16 App Router app, Tailwind v4 app shell (sidebar on desktop, segmented nav + drawer on mobile; Overview, Leaderboard, Launches, Heat grid, Map, Watchlist views), dark graphite default with a paper light theme toggle (IBM Plex + Instrument Serif)
 - CoinGecko Onchain / GeckoTerminal client with caching, request de-duplication, key/plan support and fallback
 - Original 4-factor Long-Tail Breakout Score model and tiering
 - Plain-English insight engine (headline, summary, risk note) + Live Solana Long-Tail Briefing + refresh diffing

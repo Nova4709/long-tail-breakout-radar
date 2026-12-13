@@ -79,27 +79,27 @@ export default function BreakoutMap(props: {
           <div className="skeleton h-[320px] w-full" />
         ) : (
           <svg width={W} height={H} className="block select-none" role="img" aria-label="Liquidity versus Breakout Score plot">
-            <rect x={PAD.l} y={PAD.t} width={W - PAD.l - PAD.r} height={geo.y(75) - PAD.t} fill="#e4572e" opacity="0.045" />
+            <rect x={PAD.l} y={PAD.t} width={W - PAD.l - PAD.r} height={geo.y(75) - PAD.t} className="fill-signal" opacity="0.07" />
             {[0, 25, 50, 75, 100].map((s) => (
               <g key={s}>
-                <line x1={PAD.l} x2={W - PAD.r} y1={geo.y(s)} y2={geo.y(s)} stroke={s === 75 ? "#e4572e" : "#e7e3da"} strokeOpacity={s === 75 ? 0.5 : 1} strokeDasharray={s === 75 ? "3 3" : undefined} />
-                <text x={PAD.l - 6} y={geo.y(s) + 3.5} textAnchor="end" fontSize="10.5" fill="#8a8e96" className="num">{s}</text>
+                <line x1={PAD.l} x2={W - PAD.r} y1={geo.y(s)} y2={geo.y(s)} className={s === 75 ? "stroke-signal" : "stroke-grid"} strokeOpacity={s === 75 ? 0.6 : 1} strokeDasharray={s === 75 ? "3 3" : undefined} />
+                <text x={PAD.l - 6} y={geo.y(s) + 3.5} textAnchor="end" fontSize="10.5" className="num fill-mute">{s}</text>
               </g>
             ))}
-            <text x={W - PAD.r - 2} y={geo.y(75) - 5} textAnchor="end" fontSize="10.5" fill="#e4572e">Breakout zone 75+</text>
+            <text x={W - PAD.r - 2} y={geo.y(75) - 5} textAnchor="end" fontSize="10.5" className="fill-signal">Breakout zone 75+</text>
             {geo.ticks.map((t, ti) => (
               <g key={t.label}>
-                <line x1={t.x} x2={t.x} y1={PAD.t} y2={H - PAD.b} stroke="#efece5" />
-                <line x1={t.x} x2={t.x} y1={H - PAD.b} y2={H - PAD.b + 4} stroke="#b9b4a8" />
-                <text x={t.x} y={H - PAD.b + 16} textAnchor={ti === geo.ticks.length - 1 ? "end" : "middle"} fontSize="10.5" fill="#8a8e96" className="num">{t.label}</text>
+                <line x1={t.x} x2={t.x} y1={PAD.t} y2={H - PAD.b} className="stroke-grid" />
+                <line x1={t.x} x2={t.x} y1={H - PAD.b} y2={H - PAD.b + 4} className="stroke-line-strong" />
+                <text x={t.x} y={H - PAD.b + 16} textAnchor={ti === geo.ticks.length - 1 ? "end" : "middle"} fontSize="10.5" className="num fill-mute">{t.label}</text>
               </g>
             ))}
-            <line x1={PAD.l} x2={W - PAD.r} y1={H - PAD.b} y2={H - PAD.b} stroke="#b9b4a8" />
-            <text x={W - PAD.r} y={H - 3} textAnchor="end" fontSize="10.5" fill="#8a8e96">Liquidity (USD, log)</text>
+            <line x1={PAD.l} x2={W - PAD.r} y1={H - PAD.b} y2={H - PAD.b} className="stroke-line-strong" />
+            <text x={W - PAD.r} y={H - 3} textAnchor="end" fontSize="10.5" className="fill-mute">Liquidity (USD, log)</text>
             {hpPt && (
               <g pointerEvents="none">
-                <line x1={hpPt.cx} x2={hpPt.cx} y1={PAD.t} y2={H - PAD.b} stroke="#15171c" strokeOpacity="0.35" strokeDasharray="2 3" />
-                <line x1={PAD.l} x2={W - PAD.r} y1={hpPt.cy} y2={hpPt.cy} stroke="#15171c" strokeOpacity="0.35" strokeDasharray="2 3" />
+                <line x1={hpPt.cx} x2={hpPt.cx} y1={PAD.t} y2={H - PAD.b} className="stroke-ink" strokeOpacity="0.35" strokeDasharray="2 3" />
+                <line x1={PAD.l} x2={W - PAD.r} y1={hpPt.cy} y2={hpPt.cy} className="stroke-ink" strokeOpacity="0.35" strokeDasharray="2 3" />
               </g>
             )}
             {geo.pts.map(({ p, cx, cy, r }) => {
@@ -113,7 +113,7 @@ export default function BreakoutMap(props: {
                   r={on ? r + 2 : r}
                   fill={c}
                   fillOpacity={on ? 1 : 0.78}
-                  stroke={on ? "#15171c" : "#ffffff"}
+                  stroke={on ? "var(--ink)" : "var(--surface)"}
                   strokeWidth={on ? 1.5 : 1}
                   className="cursor-pointer"
                   onMouseEnter={() => { setHover(p); props.onHover(p.address); }}
@@ -122,13 +122,13 @@ export default function BreakoutMap(props: {
               );
             })}
             {geo.labels.map((l) => (
-              <text key={l.t + l.x} x={l.x} y={l.y} textAnchor={l.anchor} fontSize="11" fontWeight="600" fill="#15171c" pointerEvents="none" stroke="#ffffff" strokeWidth="3" paintOrder="stroke">{l.t}</text>
+              <text key={l.t + l.x} x={l.x} y={l.y} textAnchor={l.anchor} fontSize="11" fontWeight="600" fill="var(--ink)" pointerEvents="none" stroke="var(--surface)" strokeWidth="3" paintOrder="stroke">{l.t}</text>
             ))}
           </svg>
         )}
         {hp && hpPt && (
           <div
-            className="pointer-events-none absolute z-20 w-[210px] rounded-[5px] border border-line bg-white p-2.5 text-[12px] shadow-[0_10px_28px_-12px_rgba(21,23,28,0.35)]"
+            className="pointer-events-none absolute z-20 w-[210px] rounded-lg border border-line bg-surface p-2.5 text-[12px] shadow-[var(--shadow-pop)]"
             style={{ left: Math.min(Math.max(hpPt.cx + 12, 0), W - 216), top: Math.max(0, Math.min(hpPt.cy - 20, H - 150)) }}
           >
             <div className="flex items-baseline justify-between gap-2">

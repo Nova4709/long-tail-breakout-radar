@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Candle } from "@/lib/types";
 import { price, usd } from "@/lib/format";
 
-const UPC = "#0b8f55";
-const DNC = "#d1342b";
+const UPC = "var(--up)";
+const DNC = "var(--down)";
 
 export default function PriceChart({ candles, loading }: { candles: Candle[]; loading: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -54,8 +54,8 @@ export default function PriceChart({ candles, loading }: { candles: Candle[]; lo
       >
         {grid.map((g) => (
           <g key={g}>
-            <line x1={P.l} x2={W - P.r} y1={y(g)} y2={y(g)} stroke="#efece5" />
-            {Math.abs(y(g) - y(last.c)) > 14 && <text x={W - P.r + 6} y={y(g) + 3.5} fontSize="10" fill="#8a8e96" className="num">{price(g)}</text>}
+            <line x1={P.l} x2={W - P.r} y1={y(g)} y2={y(g)} className="stroke-grid" />
+            {Math.abs(y(g) - y(last.c)) > 14 && <text x={W - P.r + 6} y={y(g) + 3.5} fontSize="10" className="num fill-mute">{price(g)}</text>}
           </g>
         ))}
         {candles.map((c, i) => {
@@ -70,14 +70,14 @@ export default function PriceChart({ candles, loading }: { candles: Candle[]; lo
             </g>
           );
         })}
-        <line x1={P.l} x2={W - P.r} y1={y(last.c)} y2={y(last.c)} stroke="#15171c" strokeOpacity="0.5" strokeDasharray="2 3" />
-        <rect x={W - P.r + 2} y={y(last.c) - 8} width={P.r - 4} height={16} rx="2" fill="#15171c" />
-        <text x={W - P.r + 6} y={y(last.c) + 3.5} fontSize="10" fill="#ffffff" className="num">{price(last.c)}</text>
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} stroke="#15171c" strokeOpacity="0.35" strokeDasharray="2 3" />}
-        <text x={P.l} y={H - 5} fontSize="10" fill="#8a8e96" className="num">
+        <line x1={P.l} x2={W - P.r} y1={y(last.c)} y2={y(last.c)} className="stroke-ink" strokeOpacity="0.5" strokeDasharray="2 3" />
+        <rect x={W - P.r + 2} y={y(last.c) - 8} width={P.r - 4} height={16} rx="2" className="fill-ink" />
+        <text x={W - P.r + 6} y={y(last.c) + 3.5} fontSize="10" className="num fill-on-ink">{price(last.c)}</text>
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} className="stroke-ink" strokeOpacity="0.35" strokeDasharray="2 3" />}
+        <text x={P.l} y={H - 5} fontSize="10" className="num fill-mute">
           {new Date(candles[0].t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
         </text>
-        <text x={W - P.r} y={H - 5} textAnchor="end" fontSize="10" fill="#8a8e96">now</text>
+        <text x={W - P.r} y={H - 5} textAnchor="end" fontSize="10" className="fill-mute">now</text>
       </svg>
       <div className="num pointer-events-none absolute left-1 top-0 truncate text-[11px] text-mute" style={{ maxWidth: W - 70 }}>
         {h ? (

@@ -13,7 +13,7 @@ function Select<T extends string>({ value, onChange, options, label }: { value: 
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className={"h-8 appearance-none rounded-[5px] border bg-white pl-2.5 pr-7 text-[12px] outline-none transition hover:border-ink " + (value === "all" ? "border-line text-ink-2" : "border-ink text-ink")}
+        className={"h-8 appearance-none rounded-lg border bg-surface pl-2.5 pr-7 text-[12px] outline-none transition hover:border-ink " + (value === "all" ? "border-line text-ink-2" : "border-ink text-ink")}
       >
         {options.map(([v, l]) => (
           <option key={v} value={v}>{l}</option>
@@ -48,6 +48,7 @@ export default function Scanner(props: {
   watch: Set<string>;
   toggleWatch: (addr: string) => void;
   highlight: string | null;
+  lockWatch?: boolean;
   onHover: (a: string | null) => void;
   onPick: (p: RadarPool) => void;
 }) {
@@ -71,12 +72,12 @@ export default function Scanner(props: {
       {/* controls */}
       <div className="flex flex-col gap-2 border-b border-line px-3 py-2.5 sm:px-4">
         <div className="flex items-center gap-2">
-          <div className="flex shrink-0 rounded-[5px] border border-line bg-sunk p-[2px]">
+          <div className="flex shrink-0 rounded-lg border border-line bg-sunk p-[2px]">
             {tiers.map(([k, l]) => (
               <button
                 key={k}
                 onClick={() => set({ tier: k })}
-                className={"rounded-[3px] px-2 py-1 text-[12px] transition sm:px-2.5 " + (f.tier === k ? "bg-ink text-white" : "text-ink-2 hover:text-ink")}
+                className={"rounded-md px-2 py-1 text-[12px] transition sm:px-2.5 " + (f.tier === k ? "bg-ink text-on-ink" : "text-ink-2 hover:text-ink")}
               >
                 {l}
               </button>
@@ -88,14 +89,14 @@ export default function Scanner(props: {
           <Select label="DEX" value={f.dex} onChange={(v) => set({ dex: v })} options={[["all", "All DEXes"], ...dexes.map(([id, d]) => [id, d.name + " (" + d.n + ")"] as [string, string])]} />
           <Select<LiqF> label="Liquidity" value={f.liq} onChange={(v) => set({ liq: v })} options={[["all", "Any liquidity"], ["micro", "Micro < $100K"], ["mid", "Mid $100K–1M"], ["deep", "Deep $1M+"]]} />
           <Select<AgeF> label="Pool age" value={f.age} onChange={(v) => set({ age: v })} options={[["all", "Any age"], ...AGE_BUCKETS.map((b) => [b.k, "Age " + b.label] as [AgeF, string])]} />
-          <button
+          {!props.lockWatch && <button
             onClick={() => set({ watchOnly: !f.watchOnly })}
-            className={"flex h-8 shrink-0 items-center gap-1.5 rounded-[5px] border px-2.5 text-[12px] transition " + (f.watchOnly ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:border-ink")}
+            className={"flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] transition " + (f.watchOnly ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-ink-2 hover:border-ink")}
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill={f.watchOnly ? "#e4572e" : "none"} stroke={f.watchOnly ? "#e4572e" : "currentColor"} strokeWidth="2.2"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill={f.watchOnly ? "var(--signal)" : "none"} stroke={f.watchOnly ? "var(--signal)" : "currentColor"} strokeWidth="2.2"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>
             Watchlist <span className="num opacity-70">{props.watch.size}</span>
-          </button>
-          <div className="lg:hidden">
+          </button>}
+          <div className="min-[1180px]:hidden">
             <Select<SortK> label="Sort" value={f.sort} onChange={(v) => set({ sort: v, dir: "desc" })} options={[["score", "Sort: Score"], ["h1", "Sort: 1h %"], ["h24", "Sort: 24h %"], ["volume", "Sort: Volume"], ["liquidity", "Sort: Liquidity"], ["velocity", "Sort: Vol/Liq"], ["age", "Sort: Newest"]]} />
           </div>
           {activeFilters && (
@@ -107,7 +108,7 @@ export default function Scanner(props: {
       </div>
 
       {/* desktop table */}
-      <div className="hidden lg:block">
+      <div className="hidden min-[1180px]:block">
         <table className="w-full text-[13px]">
           <thead>
             <tr className="border-b border-line bg-sunk text-[11px] text-mute">
@@ -143,7 +144,7 @@ export default function Scanner(props: {
                   onMouseLeave={() => props.onHover(null)}
                   onClick={() => props.onPick(p)}
                   title={p.insight.insightHeadline}
-                  className={"cursor-pointer border-b border-line/70 transition " + (hl ? "bg-[#f7f5f0]" : "hover:bg-[#f7f5f0]")}
+                  className={"cursor-pointer border-b border-line/70 transition " + (hl ? "bg-hover" : "hover:bg-hover")}
                 >
                   <td className="py-2 pl-4 pr-1"><Star on={w} label={w ? "Remove from watchlist" : "Add to watchlist"} onClick={(e) => { e.stopPropagation(); props.toggleWatch(p.address); }} /></td>
                   <td className="num px-2 text-[12px] text-faint">{i + 1}</td>
@@ -188,7 +189,7 @@ export default function Scanner(props: {
       </div>
 
       {/* mobile list */}
-      <ul className="lg:hidden">
+      <ul className="min-[1180px]:hidden">
         {props.loading && Array.from({ length: 8 }).map((_, i) => <li key={i} className="border-b border-line/70 px-3 py-3"><div className="skeleton h-10 w-full" /></li>)}
         {!props.loading && rows.length === 0 && (
           <li className="px-4 py-10 text-center text-[13px] text-mute">{f.watchOnly ? "Your watchlist is empty — star pools to track them here." : "No pools match these filters right now."}</li>
@@ -205,24 +206,24 @@ export default function Scanner(props: {
                 <TokenAvatar symbol={p.baseSymbol} url={p.imageUrl} size={30} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-semibold text-ink">
-                    {p.baseSymbol} <span className="text-[12px] font-normal text-faint">/ {p.quoteSymbol}</span>
+                    {p.baseSymbol} <span className="hidden text-[12px] font-normal text-faint min-[430px]:inline">/ {p.quoteSymbol}</span>
                   </div>
                   <div className="truncate text-[11px] text-mute">
-                    {p.dexName} · <span className={"num " + (p.ageHours !== null && p.ageHours < 48 ? "text-signal" : "")}>{age(p.ageHours)}</span>
+                    <span className={"num " + (p.ageHours !== null && p.ageHours < 48 ? "text-signal" : "")}>{age(p.ageHours)}</span> · {p.dexName}
                   </div>
                 </div>
-                <Sparkline values={pricePath(p)} width={50} height={22} />
-                <div className="w-[74px] shrink-0 text-right">
+                <Sparkline values={pricePath(p)} width={44} height={22} />
+                <div className="w-[70px] shrink-0 text-right">
                   <div className="num truncate text-[13px] text-ink">{price(p.priceUsd)}</div>
                   <div className="text-[11.5px]"><Change v={p.change.h24} /></div>
                 </div>
                 <ScoreCell score={p.score} tier={p.tier} compact />
               </div>
-              <div className="num mt-1.5 flex items-center gap-3 pl-[62px] text-[11px] text-mute">
+              <div className="num mt-1.5 flex items-center gap-2.5 whitespace-nowrap pl-[62px] text-[11px] text-mute">
                 <span>5m <Change v={p.change.m5} /></span>
                 <span>1h <Change v={p.change.h1} /></span>
                 <span>Vol <span className="text-ink-2">{usd(p.volume.h24)}</span></span>
-                <span className="truncate">Liq <span className="text-ink-2">{usd(p.liquidityUsd)}</span></span>
+                <span className="min-w-0 truncate">Liq <span className="text-ink-2">{usd(p.liquidityUsd)}</span></span>
               </div>
             </li>
           );

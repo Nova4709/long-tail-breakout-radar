@@ -1,13 +1,13 @@
 import type { RadarPool } from "./types";
-import { TIER_COLOR, TIER_LABEL, age, pct, price, usd } from "./format";
+import { TIER_LABEL, age, pct, price, usd } from "./format";
 
 /**
  * Draws a 1200x630 (OG / X card size) Alpha Card with pure Canvas 2D — "research note" styling.
  * Rendered at devicePixelRatio (min 2x) so it stays crisp when downloaded.
  */
-export function drawAlphaCard(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[] = []) {
-  render(canvas, p, sparkline);
-  if (typeof document !== "undefined" && document.fonts?.ready) document.fonts.ready.then(() => render(canvas, p, sparkline)).catch(() => {});
+export function drawAlphaCard(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[] = [], theme: "dark" | "light" = "light") {
+  render(canvas, p, sparkline, theme);
+  if (typeof document !== "undefined" && document.fonts?.ready) document.fonts.ready.then(() => render(canvas, p, sparkline, theme)).catch(() => {});
 }
 
 function fam(varName: string, fallback: string): string {
@@ -16,7 +16,13 @@ function fam(varName: string, fallback: string): string {
   return v ? v + ", " + fallback : fallback;
 }
 
-function render(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[]) {
+const PAL = {
+  light: { bg: "#f4f2ec", mast: "#15171c", mastFg: "#f4f2ec", ink: "#15171c", mute: "#6a6f78", faint: "#9b9fa7", line: "#e2ded4", track: "#e6e2d8", up: "#0b8f55", down: "#d1342b", acc: "#e4572e", tiers: { BREAKOUT: "#e4572e", HEATING: "#b7790f", WATCH: "#2f4fc4", COOLING: "#8c9099" }, monoBg: ["#1f2a44", "#3b2f2a", "#24403a", "#41304a", "#2d3a4d", "#4a3a22", "#203a4a", "#3d2b33"] },
+  dark: { bg: "#0e0f12", mast: "#1a1d24", mastFg: "#f2efe8", ink: "#f2efe8", mute: "#8c909b", faint: "#5d6270", line: "#2b2f3a", track: "#262a33", up: "#34c38a", down: "#f2594f", acc: "#ec6338", tiers: { BREAKOUT: "#ec6338", HEATING: "#dba740", WATCH: "#7b97ff", COOLING: "#6d7280" }, monoBg: ["#27324f", "#4a3a33", "#2c4a43", "#4d3a58", "#34455e", "#58472a", "#27465a", "#4c3640"] },
+};
+
+function render(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[], theme: "dark" | "light") {
+  const C = PAL[theme];
   const W = 1200;
   const H = 630;
   const dpr = Math.max(2, Math.min(3, typeof window !== "undefined" ? window.devicePixelRatio || 2 : 2));
@@ -28,24 +34,24 @@ function render(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[]) {
   const SANS = fam("--font-plex-sans", '"IBM Plex Sans", ui-sans-serif, system-ui, Arial, sans-serif');
   const MONO = fam("--font-plex-mono", '"IBM Plex Mono", ui-monospace, Menlo, monospace');
   const SERIF = fam("--font-display", 'Georgia, "Times New Roman", serif');
-  const INK = "#15171c", MUTE = "#6a6f78", FAINT = "#9b9fa7", LINE = "#e2ded4", PAPER = "#f4f2ec";
-  const UPC = "#0b8f55", DNC = "#d1342b";
-  const tierC = TIER_COLOR[p.tier];
+  const INK = C.ink, MUTE = C.mute, FAINT = C.faint, LINE = C.line, PAPER = C.bg;
+  const UPC = C.up, DNC = C.down;
+  const tierC = C.tiers[p.tier];
 
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = "alphabetic";
 
   // masthead band
-  ctx.fillStyle = INK;
+  ctx.fillStyle = C.mast;
   ctx.fillRect(0, 0, W, 64);
   // logo mark
-  ctx.fillStyle = PAPER;
+  ctx.fillStyle = C.mastFg;
   ctx.fillRect(48, 20, 5, 24);
   ctx.globalAlpha = 0.8; ctx.fillRect(57, 29, 5, 15);
   ctx.globalAlpha = 0.6; ctx.fillRect(66, 35, 5, 9);
-  ctx.globalAlpha = 1; ctx.fillStyle = "#e4572e"; ctx.fillRect(75, 14, 5, 30);
-  ctx.fillStyle = PAPER;
+  ctx.globalAlpha = 1; ctx.fillStyle = C.acc; ctx.fillRect(75, 14, 5, 30);
+  ctx.fillStyle = C.mastFg;
   ctx.font = `400 30px ${SERIF}`;
   ctx.fillText("Long-Tail", 96, 43);
   const lw = ctx.measureText("Long-Tail").width;
@@ -61,7 +67,7 @@ function render(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[]) {
   // token monogram (square-ish)
   let hh = 0;
   for (const ch of p.baseSymbol) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0;
-  const bgs = ["#1f2a44", "#3b2f2a", "#24403a", "#41304a", "#2d3a4d", "#4a3a22", "#203a4a", "#3d2b33"];
+  const bgs = C.monoBg;
   ctx.fillStyle = bgs[hh % bgs.length];
   ctx.beginPath(); ctx.arc(88, 138, 40, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#fff";
@@ -143,7 +149,7 @@ function render(canvas: HTMLCanvasElement, p: RadarPool, sparkline: number[]) {
     ctx.font = `500 15px ${SANS}`;
     ctx.fillStyle = MUTE;
     ctx.fillText(l, 48, y);
-    ctx.fillStyle = "#e6e2d8";
+    ctx.fillStyle = C.track;
     ctx.fillRect(196, y - 10, 300, 8);
     ctx.fillStyle = INK;
     ctx.fillRect(196, y - 10, (300 * v) / 100, 8);

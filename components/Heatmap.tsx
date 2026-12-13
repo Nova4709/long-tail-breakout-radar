@@ -7,14 +7,14 @@ import { AGE_BUCKETS, type AgeF } from "@/lib/filters";
 interface Cell { n: number; avg: number; best: RadarPool | null }
 
 function tint(avg: number, n: number): { bg: string; fg: string } {
-  if (!n) return { bg: "transparent", fg: "#9b9fa7" };
+  if (!n) return { bg: "transparent", fg: "var(--faint)" };
   const t = Math.max(0, Math.min(1, (avg - 20) / 65));
   // paper -> signal orange
   const a = 0.06 + t * 0.86;
-  return { bg: `rgba(228,87,46,${a.toFixed(3)})`, fg: a > 0.5 ? "#ffffff" : "#15171c" };
+  return { bg: `color-mix(in srgb, var(--signal) ${(a * 100).toFixed(1)}%, transparent)`, fg: a > 0.5 ? "#ffffff" : "var(--ink)" };
 }
 
-export default function Heatmap({ pools, onCell, loading }: { pools: RadarPool[]; onCell: (dex: string, age: AgeF) => void; loading: boolean }) {
+export default function Heatmap({ pools, onCell, loading, compact = false }: { pools: RadarPool[]; onCell: (dex: string, age: AgeF) => void; loading: boolean; compact?: boolean }) {
   const { rows } = useMemo(() => {
     const byDex = new Map<string, { name: string; pools: RadarPool[] }>();
     pools.forEach((p) => {
@@ -22,7 +22,7 @@ export default function Heatmap({ pools, onCell, loading }: { pools: RadarPool[]
       e.pools.push(p);
       byDex.set(p.dexId, e);
     });
-    const dexRows = [...byDex.entries()].sort((a, b) => b[1].pools.length - a[1].pools.length).slice(0, 7);
+    const dexRows = [...byDex.entries()].sort((a, b) => b[1].pools.length - a[1].pools.length).slice(0, compact ? 5 : 7);
     const mk = (ps: RadarPool[]): Cell[] =>
       AGE_BUCKETS.map((b) => {
         const xs = ps.filter((p) => b.test(p.ageHours));
@@ -32,24 +32,24 @@ export default function Heatmap({ pools, onCell, loading }: { pools: RadarPool[]
     const rows = dexRows.map(([id, d]) => ({ id, name: d.name, cells: mk(d.pools) }));
     rows.push({ id: "all", name: "All venues", cells: mk(pools) });
     return { rows };
-  }, [pools]);
+  }, [pools, compact]);
 
   if (loading) return <div className="skeleton m-4 h-72" />;
 
   return (
     <div className="p-3 sm:p-4">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div className={"mb-3 flex flex-wrap items-end justify-between gap-2 " + (compact ? "hidden" : "")}>
         <div>
           <div className="font-serif text-[20px] leading-tight text-ink">Where the heat is</div>
           <div className="text-[12px] text-mute">Average Breakout Score by venue × pool age. Tap a cell to filter the leaderboard.</div>
         </div>
         <div className="flex items-center gap-1.5 text-[10.5px] text-mute">
           <span>20</span>
-          <span className="h-2 w-24" style={{ background: "linear-gradient(90deg, rgba(228,87,46,0.06), rgba(228,87,46,0.92))" }} />
+          <span className="h-2 w-24" style={{ background: "linear-gradient(90deg, color-mix(in srgb, var(--signal) 6%, transparent), color-mix(in srgb, var(--signal) 92%, transparent))" }} />
           <span>85+</span>
         </div>
       </div>
-      <div className="overflow-hidden rounded-[5px] border border-line">
+      <div className="overflow-hidden rounded-lg border border-line">
         <table className="w-full table-fixed border-collapse text-[12px]">
           <thead>
             <tr className="bg-sunk text-[11px] text-mute">
@@ -93,7 +93,7 @@ export default function Heatmap({ pools, onCell, loading }: { pools: RadarPool[]
           </tbody>
         </table>
       </div>
-      <div className="mt-2 text-[11px] text-faint">Cell = average score · pool count · strongest token. Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.</div>
+      <div className={"mt-2 text-[11px] text-faint " + (compact ? "hidden" : "")}>Cell = average score · pool count · strongest token. Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field.</div>
     </div>
   );
 }

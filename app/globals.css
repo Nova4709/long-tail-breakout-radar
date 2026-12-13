@@ -1,42 +1,118 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-paper: #f4f2ec;
-  --color-card: #ffffff;
-  --color-sunk: #faf9f5;
-  --color-line: #e2ded4;
-  --color-line-strong: #cfc9bc;
-  --color-ink: #15171c;
-  --color-ink-2: #3a3e46;
-  --color-mute: #6a6f78;
-  --color-faint: #9b9fa7;
-  --color-up: #0b8f55;
-  --color-down: #d1342b;
-  --color-signal: #e4572e;
-  --color-cobalt: #2f4fc4;
-  --color-ochre: #b7790f;
+  --color-canvas: var(--canvas);
+  --color-side: var(--side);
+  --color-surface: var(--surface);
+  --color-elev: var(--elev);
+  --color-sunk: var(--sunk);
+  --color-hover: var(--hover);
+  --color-track: var(--track);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-up: var(--up);
+  --color-grid: var(--grid);
+  --color-down: var(--down);
+  --color-signal: var(--signal);
+  --color-ochre: var(--ochre);
+  --color-on-ink: var(--on-ink);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-line: var(--warn-line);
+  --color-warn-ink: var(--warn-ink);
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --font-serif: var(--font-display), "Iowan Old Style", Georgia, "Times New Roman", serif;
 }
 
-:root { color-scheme: light; }
-html, body { background: #f4f2ec; color: #15171c; }
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0e0f12;
+  --side: #0a0b0d;
+  --surface: #14161b;
+  --elev: #1a1d24;
+  --sunk: #101216;
+  --hover: #191c22;
+  --track: #252932;
+  --line: #242831;
+  --line-strong: #343946;
+  --ink: #f2efe8;
+  --ink-2: #c8c9cf;
+  --mute: #8c909b;
+  --faint: #5d6270;
+  --up: #34c38a;
+  --down: #f2594f;
+  --signal: #ec6338;
+  --ochre: #dba740;
+  --on-ink: #0e0f12;
+  --warn-bg: #2a2214;
+  --warn-line: #5a4519;
+  --warn-ink: #e8c27a;
+  --tier-breakout: #ec6338;
+  --tier-heating: #dba740;
+  --tier-watch: #7b97ff;
+  --tier-cooling: #6d7280;
+  --grid: #1d2028;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 16px 36px -22px rgba(0, 0, 0, 0.85);
+  --shadow-pop: 0 18px 44px -14px rgba(0, 0, 0, 0.9);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f4f2ec;
+  --side: #ece9e1;
+  --surface: #ffffff;
+  --elev: #ffffff;
+  --sunk: #faf9f5;
+  --hover: #f7f5f0;
+  --track: #ece9e1;
+  --line: #e2ded4;
+  --line-strong: #cfc9bc;
+  --ink: #15171c;
+  --ink-2: #3a3e46;
+  --mute: #6a6f78;
+  --faint: #9b9fa7;
+  --up: #0b8f55;
+  --down: #d1342b;
+  --signal: #e4572e;
+  --ochre: #b7790f;
+  --on-ink: #ffffff;
+  --warn-bg: #fbf3e2;
+  --warn-line: #e8c98f;
+  --warn-ink: #7a5410;
+  --tier-breakout: #e4572e;
+  --tier-heating: #b7790f;
+  --tier-watch: #2f4fc4;
+  --tier-cooling: #8c9099;
+  --grid: #efece5;
+  --shadow-card: 0 1px 2px rgba(21, 23, 28, 0.04), 0 12px 26px -18px rgba(21, 23, 28, 0.22);
+  --shadow-pop: 0 14px 34px -12px rgba(21, 23, 28, 0.3);
+}
+
+html, body { background: var(--canvas); color: var(--ink); }
 body { font-feature-settings: "ss01", "cv11"; }
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.panel { background: #ffffff; border: 1px solid #e2ded4; border-radius: 6px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-card); }
 .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: #d6d1c5; border-radius: 6px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 6px; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
 @keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 .sheet-in { animation: sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.drawer-in { animation: drawer-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.view-in { animation: view-in 0.25s ease-out; }
 
 @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
 .skeleton {
-  background: linear-gradient(90deg, #ece9e1 0%, #f6f4ef 50%, #ece9e1 100%);
+  background: linear-gradient(90deg, var(--track) 0%, var(--elev) 50%, var(--track) 100%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
-  border-radius: 4px;
+  border-radius: 6px;
 }

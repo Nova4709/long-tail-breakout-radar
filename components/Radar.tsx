@@ -2,20 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RadarPool, RadarResponse } from "@/lib/types";
-import { DEFAULT_FILTERS, type Filters } from "@/lib/filters";
+import { DEFAULT_FILTERS, type AgeF, type Filters } from "@/lib/filters";
 import TopBar, { BuilderAvatar } from "./TopBar";
-import Telemetry from "./Telemetry";
+import { Drawer, NAV, SegmentedNav, Sidebar, type View } from "./Sidebar";
 import BreakoutMap from "./BreakoutMap";
 import Scanner from "./Scanner";
 import Heatmap from "./Heatmap";
 import Inspector from "./Inspector";
-import DexMix from "./DexMix";
-import Briefing, { diffRadar, type RefreshDelta } from "./Briefing";
+import { PanelHead } from "./DexMix";
+import { diffRadar, type RefreshDelta } from "./Briefing";
 import Attribution from "./Attribution";
+import Overview from "./views/Overview";
+import Launches from "./views/Launches";
 
 const REFRESH_S = 60;
 const WATCH_KEY = "ltbr.watchlist.v1";
-type Tab = "board" | "heat" | "map";
+type Theme = "dark" | "light";
+const VIEWS = NAV.map((n) => n.id);
 
 export default function Radar() {
   const [data, setData] = useState<RadarResponse | null>(null);
@@ -25,12 +28,14 @@ export default function Radar() {
   const [selected, setSelected] = useState<RadarPool | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [delta, setDelta] = useState<RefreshDelta | null>(null);
-  const [tab, setTab] = useState<Tab>("board");
+  const [view, setViewState] = useState<View>("overview");
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [wFilters, setWFilters] = useState<Filters>({ ...DEFAULT_FILTERS, watchOnly: true });
   const [watch, setWatch] = useState<Set<string>>(new Set());
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [drawer, setDrawer] = useState(false);
   const busy = useRef(false);
   const last = useRef<RadarResponse | null>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -39,6 +44,33 @@ export default function Radar() {
     } catch {
       /* ignore */
     }
+    const t = document.documentElement.getAttribute("data-theme");
+    if (t === "light" || t === "dark") setTheme(t);
+    const h = window.location.hash.replace("#", "") as View;
+    if (VIEWS.includes(h)) setViewState(h);
+  }, []);
+
+  const setView = useCallback((v: View) => {
+    setViewState(v);
+    try {
+      history.replaceState(null, "", v === "overview" ? window.location.pathname : "#" + v);
+    } catch {
+      /* ignore */
+    }
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => {
+      const n: Theme = t === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", n);
+      try {
+        localStorage.setItem("ltbr.theme", n);
+      } catch {
+        /* ignore */
+      }
+      return n;
+    });
   }, []);
 
   const toggleWatch = useCallback((addr: string) => {
@@ -96,94 +128,104 @@ export default function Radar() {
   }, [load]);
 
   const pools = useMemo(() => data?.pools ?? [], [data]);
+  const counts = useMemo(
+    () => ({
+      leaderboard: pools.length,
+      launches: pools.filter((p) => p.ageHours !== null && p.ageHours < 48).length,
+      watchlist: watch.size,
+    }),
+    [pools, watch]
+  );
   const toBoard = (patch: Partial<Filters>) => {
-    setFilters((f) => ({ ...f, ...patch }));
-    setTab("board");
-    boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setFilters({ ...DEFAULT_FILTERS, ...patch });
+    setView("leaderboard");
   };
-
-  const tabs: { k: Tab; label: string; hint: string }[] = [
-    { k: "board", label: "Leaderboard", hint: pools.length ? String(pools.length) : "" },
-    { k: "heat", label: "Heatmap", hint: "" },
-    { k: "map", label: "Map", hint: "" },
-  ];
+  const meta = NAV.find((n) => n.id === view)!;
+  const sideProps = { view, onView: setView, counts, theme, onTheme: toggleTheme, source: data?.source ?? null };
 
   return (
     <div className="min-h-screen">
-      <TopBar loading={loading} countdown={countdown} updatedAt={data?.generatedAt ?? null} source={data?.source ?? null} onRefresh={load} onPick={setSelected} />
-      <main className="mx-auto max-w-[1440px] pb-12 sm:px-6 sm:pt-5">
-        <Telemetry data={data} />
-
-        {error && (
-          <div className="mx-3 mt-3 rounded-[5px] border border-[#e8c98f] bg-[#fbf3e2] px-3 py-2 text-[13px] text-[#7a5410] sm:mx-0">
-            {error} — showing the latest available data. Retrying automatically.
-          </div>
-        )}
-
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:mt-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-5">
-          <section ref={boardRef} className="min-w-0 scroll-mt-24 border-y border-line bg-white sm:rounded-[6px] sm:border">
-            <div className="flex items-end justify-between gap-3 border-b border-line px-3 sm:px-4">
-              <div className="flex" role="tablist">
-                {tabs.map((t) => (
-                  <button
-                    key={t.k}
-                    role="tab"
-                    aria-selected={tab === t.k}
-                    onClick={() => setTab(t.k)}
-                    className={"-mb-px flex items-center gap-1.5 border-b-2 px-2.5 pb-2 pt-2.5 text-[13.5px] transition sm:px-3 " + (tab === t.k ? "border-ink font-semibold text-ink" : "border-transparent text-mute hover:text-ink")}
-                  >
-                    {t.label}
-                    {t.hint && <span className="num rounded-[3px] bg-sunk px-1 text-[10.5px] font-normal text-mute">{t.hint}</span>}
-                  </button>
-                ))}
-              </div>
-              <Attribution compact className="hidden pb-2.5 sm:inline" />
+      <Sidebar {...sideProps} />
+      <Drawer {...sideProps} open={drawer} onClose={() => setDrawer(false)} />
+      <div className="lg:pl-[240px]">
+        <TopBar
+          title={meta.title}
+          sub={meta.sub}
+          loading={loading}
+          countdown={countdown}
+          updatedAt={data?.generatedAt ?? null}
+          onRefresh={load}
+          onPick={setSelected}
+          onMenu={() => setDrawer(true)}
+          theme={theme}
+          onTheme={toggleTheme}
+        />
+        <SegmentedNav view={view} onView={setView} counts={counts} />
+        <main className="mx-auto max-w-[1280px] px-3 pb-12 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+          <h1 className="mb-3 font-serif text-[26px] leading-none text-ink lg:hidden">{meta.title}</h1>
+          {error && (
+            <div className="mb-4 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-[13px] text-warn-ink">
+              {error} — showing the latest available data. Retrying automatically.
             </div>
-            {tab === "board" && (
-              <Scanner
-                pools={pools}
-                loading={!data}
-                filters={filters}
-                setFilters={setFilters}
-                watch={watch}
-                toggleWatch={toggleWatch}
-                highlight={highlight}
-                onHover={setHighlight}
+          )}
+          <div key={view} className="view-in">
+            {view === "overview" && (
+              <Overview
+                data={data}
+                delta={delta}
                 onPick={setSelected}
+                onView={setView}
+                onHeatCell={(dex, age) => toBoard({ dex: dex === "all" ? "all" : dex, age: age as AgeF })}
+                onDex={(id) => toBoard({ dex: id })}
               />
             )}
-            {tab === "heat" && <Heatmap pools={pools} loading={!data} onCell={(dex, ageF) => toBoard({ dex, age: ageF, tier: "all", watchOnly: false, sort: "score", dir: "desc" })} />}
-            {tab === "map" && <BreakoutMap pools={pools} highlight={highlight} onHover={setHighlight} onPick={setSelected} loading={!data} />}
-            <div className="border-t border-line px-3 py-2 sm:hidden"><Attribution compact /></div>
-          </section>
-
-          <aside className="flex min-w-0 flex-col gap-4 px-3 sm:px-0">
-            <Briefing data={data} delta={delta} onPick={setSelected} />
-            <DexMix data={data} onDex={(id) => toBoard({ dex: id })} />
-          </aside>
-        </div>
-
-        <footer className="mx-3 mt-10 border-t border-line pt-5 text-[11.5px] leading-relaxed text-mute sm:mx-0">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="max-w-2xl space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="font-serif text-[17px] text-ink">Long-Tail Breakout Radar</span>
-              </div>
-              <div><Attribution /> · refreshed every 60s.</div>
-              <div>
-                Independent project built for the Long Tail Hackathon; not affiliated with or endorsed by CoinGecko. Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field. Not financial advice — micro-caps are extremely risky.
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <BuilderAvatar size={26} />
-              <a href="https://x.com/Nova_lyn90" target="_blank" rel="noopener noreferrer" className="text-ink-2 underline underline-offset-2 hover:text-ink">
-                Built by @Nova_lyn90
-              </a>
-            </div>
+            {view === "leaderboard" && (
+              <section className="panel min-w-0 overflow-hidden">
+                <PanelHead title="Breakout Leaderboard" right={<Attribution compact />} />
+                <Scanner pools={pools} loading={!data} filters={filters} setFilters={setFilters} watch={watch} toggleWatch={toggleWatch} highlight={highlight} onHover={setHighlight} onPick={setSelected} />
+              </section>
+            )}
+            {view === "launches" && <Launches pools={pools} loading={!data} watch={watch} toggleWatch={toggleWatch} onPick={setSelected} />}
+            {view === "heatmap" && (
+              <section className="panel overflow-hidden">
+                <PanelHead title="Venue × pool age" right={<Attribution compact />} />
+                <Heatmap pools={pools} loading={!data} onCell={(dex, age) => toBoard({ dex, age })} />
+              </section>
+            )}
+            {view === "map" && (
+              <section className="panel overflow-hidden">
+                <PanelHead title="Liquidity vs. Breakout Score" right={<Attribution compact />} />
+                <BreakoutMap pools={pools} highlight={highlight} onHover={setHighlight} onPick={setSelected} loading={!data} />
+              </section>
+            )}
+            {view === "watchlist" && (
+              <section className="panel min-w-0 overflow-hidden">
+                <PanelHead title="Your watchlist" right={<span className="text-[11px] text-faint">saved in this browser</span>} />
+                <Scanner pools={pools} loading={!data} filters={wFilters} setFilters={setWFilters} lockWatch watch={watch} toggleWatch={toggleWatch} highlight={highlight} onHover={setHighlight} onPick={setSelected} />
+              </section>
+            )}
           </div>
-        </footer>
-      </main>
-      {selected && <Inspector pool={selected} onClose={() => setSelected(null)} watched={watch.has(selected.address)} onToggleWatch={() => toggleWatch(selected.address)} />}
+
+          <footer className="mt-12 border-t border-line pt-5 text-[11.5px] leading-relaxed text-mute">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="max-w-2xl space-y-1.5">
+                <div className="font-serif text-[18px] text-ink">Long-Tail Breakout Radar</div>
+                <div><Attribution /> · refreshed every 60s.</div>
+                <div>
+                  Independent project built for the Long Tail Hackathon; not affiliated with or endorsed by CoinGecko. Breakout Score is computed by Long-Tail Breakout Radar, not a CoinGecko field. Not financial advice — micro-caps are extremely risky.
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <BuilderAvatar size={28} />
+                <a href="https://x.com/Nova_lyn90" target="_blank" rel="noopener noreferrer" className="text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink">
+                  Built by @Nova_lyn90
+                </a>
+              </div>
+            </div>
+          </footer>
+        </main>
+      </div>
+      {selected && <Inspector pool={selected} theme={theme} onClose={() => setSelected(null)} watched={watch.has(selected.address)} onToggleWatch={() => toggleWatch(selected.address)} />}
     </div>
   );
 }

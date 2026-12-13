@@ -27,7 +27,7 @@ function Block({ title, right, children }: { title: string; right?: React.ReactN
   );
 }
 
-export default function Inspector({ pool: initial, onClose, watched, onToggleWatch }: { pool: RadarPool; onClose: () => void; watched: boolean; onToggleWatch: () => void }) {
+export default function Inspector({ pool: initial, onClose, watched, onToggleWatch, theme }: { pool: RadarPool; onClose: () => void; watched: boolean; onToggleWatch: () => void; theme: "dark" | "light" }) {
   const [pool, setPool] = useState<RadarPool>(initial);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [token, setToken] = useState<TokenInfo | null>(null);
@@ -71,8 +71,8 @@ export default function Inspector({ pool: initial, onClose, watched, onToggleWat
   }, [onClose]);
 
   useEffect(() => {
-    if (canvasRef.current) drawAlphaCard(canvasRef.current, pool, candles.map((c) => c.c));
-  }, [pool, candles]);
+    if (canvasRef.current) drawAlphaCard(canvasRef.current, pool, candles.map((c) => c.c), theme);
+  }, [pool, candles, theme]);
 
   const download = () => {
     const c = canvasRef.current;
@@ -123,9 +123,9 @@ export default function Inspector({ pool: initial, onClose, watched, onToggleWat
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-[#15171c]/35" onClick={onClose} />
-      <aside className="sheet-in relative flex h-full w-full max-w-[620px] flex-col overflow-y-auto border-l border-line bg-white scrollbar-thin">
-        <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-white px-4 py-3 sm:px-5">
+      <div className="absolute inset-0 bg-black/55" onClick={onClose} />
+      <aside className="sheet-in relative flex h-full w-full max-w-[620px] flex-col overflow-y-auto border-l border-line bg-surface scrollbar-thin">
+        <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-surface px-4 py-3 sm:px-5">
           <TokenAvatar symbol={pool.baseSymbol} url={pool.imageUrl} size={38} />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
@@ -137,12 +137,12 @@ export default function Inspector({ pool: initial, onClose, watched, onToggleWat
             </div>
           </div>
           <Star on={watched} onClick={onToggleWatch} label={watched ? "Remove from watchlist" : "Add to watchlist"} />
-          <button onClick={onClose} aria-label="Close" className="ml-1 flex h-8 w-8 items-center justify-center rounded-[5px] border border-line text-ink-2 hover:border-ink">
+          <button onClick={onClose} aria-label="Close" className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink-2 hover:border-ink">
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
 
-        {warn && <div className="mx-4 mt-3 rounded-[5px] border border-[#e8c98f] bg-[#fbf3e2] px-3 py-2 text-[12px] text-[#7a5410] sm:mx-5">{warn}</div>}
+        {warn && <div className="mx-4 mt-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-[12px] text-warn-ink sm:mx-5">{warn}</div>}
 
         {/* price strip */}
         <div className="grid grid-cols-[1fr_auto] items-end gap-3 px-4 pb-3 pt-4 sm:px-5">
@@ -178,7 +178,7 @@ export default function Inspector({ pool: initial, onClose, watched, onToggleWat
           <div className="text-[12px] font-semibold" style={{ color: tc }}>Why it&apos;s {verb}</div>
           <h3 className="mt-1 font-serif text-[21px] leading-[1.2] text-ink">{pool.insight.insightHeadline}</h3>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-2">{pool.insight.insightSummary}</p>
-          <div className="mt-3 flex gap-2 rounded-[5px] border border-[#e8c98f] bg-[#fbf3e2] px-3 py-2 text-[12.5px] text-[#6b4a0e]">
+          <div className="mt-3 flex gap-2 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-[12.5px] text-warn-ink">
             <span className="font-semibold">Risk</span>
             <span>{pool.insight.riskNote}</span>
           </div>
@@ -196,7 +196,7 @@ export default function Inspector({ pool: initial, onClose, watched, onToggleWat
                     <div className="text-[10.5px] text-faint">weight {f.weight}</div>
                   </div>
                   <div>
-                    <div className="h-[6px] bg-[#ece9e1]"><div className="h-full bg-ink" style={{ width: v + "%" }} /></div>
+                    <div className="h-[6px] bg-track"><div className="h-full bg-ink" style={{ width: v + "%" }} /></div>
                     <div className="mt-1 truncate text-[10.5px] text-mute">{f.hint}</div>
                   </div>
                   <span className="num text-right text-[13px] font-semibold text-ink">{v}</span>
@@ -204,7 +204,7 @@ export default function Inspector({ pool: initial, onClose, watched, onToggleWat
               );
             })}
           </div>
-          <div className="mt-3 rounded-[5px] bg-sunk px-3 py-2 text-[11.5px] leading-snug text-mute">
+          <div className="mt-3 rounded-lg bg-sunk px-3 py-2 text-[11.5px] leading-snug text-mute">
             {SCORE_DISCLAIMER} Score inputs: <Attribution />.
           </div>
         </Block>
@@ -234,20 +234,20 @@ export default function Inspector({ pool: initial, onClose, watched, onToggleWat
         </Block>
 
         <Block title="Alpha card" right={<span className="text-[11px] text-faint">1200×630 PNG</span>}>
-          <canvas ref={canvasRef} className="aspect-[1200/630] w-full rounded-[4px] border border-line" />
+          <canvas ref={canvasRef} className="aspect-[1200/630] w-full rounded-md border border-line" />
           <div className="mt-3 flex gap-2">
-            <button onClick={download} className="h-9 flex-1 rounded-[5px] bg-ink text-[13px] font-medium text-white hover:bg-black">Download PNG</button>
-            <button onClick={shareX} className="h-9 flex-1 rounded-[5px] border border-line text-[13px] font-medium text-ink hover:border-ink">Share on X</button>
+            <button onClick={download} className="h-9 flex-1 rounded-lg bg-ink text-[13px] font-medium text-on-ink hover:opacity-90">Download PNG</button>
+            <button onClick={shareX} className="h-9 flex-1 rounded-lg border border-line text-[13px] font-medium text-ink hover:border-ink">Share on X</button>
           </div>
           {copied && <div className="mt-2 text-[12px] text-up">Card copied to clipboard — paste it into your post.</div>}
         </Block>
 
         <section className="border-t border-line px-4 py-4 sm:px-5">
           <div className="grid grid-cols-3 gap-2">
-            <a className="rounded-[5px] border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://www.geckoterminal.com/solana/pools/${pool.address}`} target="_blank" rel="noopener noreferrer">GeckoTerminal ↗</a>
-            <a className="rounded-[5px] border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://solscan.io/account/${pool.address}`} target="_blank" rel="noopener noreferrer">Solscan pool ↗</a>
+            <a className="rounded-lg border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://www.geckoterminal.com/solana/pools/${pool.address}`} target="_blank" rel="noopener noreferrer">GeckoTerminal ↗</a>
+            <a className="rounded-lg border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://solscan.io/account/${pool.address}`} target="_blank" rel="noopener noreferrer">Solscan pool ↗</a>
             {pool.baseAddress ? (
-              <a className="rounded-[5px] border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://solscan.io/token/${pool.baseAddress}`} target="_blank" rel="noopener noreferrer">Solscan token ↗</a>
+              <a className="rounded-lg border border-line px-2 py-2 text-center text-[12px] text-ink-2 hover:border-ink" href={`https://solscan.io/token/${pool.baseAddress}`} target="_blank" rel="noopener noreferrer">Solscan token ↗</a>
             ) : <span />}
           </div>
           <div className="mt-3 pb-4 text-center"><Attribution /></div>
@@ -277,8 +277,8 @@ function TokenSafety({ token, loading, baseSymbol }: { token: TokenInfo | null; 
   const freeze = yesNo(token.freezeAuthority);
   const honeypot = token.isHoneypot ? token.isHoneypot.toLowerCase() : null;
   const gt = token.gtScore;
-  const gtColor = gt === null ? "#8a8e96" : gt >= 70 ? "#0b8f55" : gt >= 40 ? "#b7790f" : "#d1342b";
-  const G = "#0b8f55", R = "#d1342b";
+  const gtColor = gt === null ? "var(--mute)" : gt >= 70 ? "var(--up)" : gt >= 40 ? "var(--ochre)" : "var(--down)";
+  const G = "var(--up)", R = "var(--down)";
   const cells: { label: string; value: string; color?: string }[] = [
     { label: "Holders", value: token.holdersCount !== null ? compact(token.holdersCount) : "—" },
     { label: "Top 10 hold", value: token.top10HolderPct !== null ? token.top10HolderPct.toFixed(1) + "%" : "—", color: token.top10HolderPct !== null && token.top10HolderPct > 50 ? R : undefined },
@@ -307,20 +307,20 @@ function TokenSafety({ token, loading, baseSymbol }: { token: TokenInfo | null; 
     >
       <div className="-mt-1 mb-2 text-[11.5px] text-mute">
         {token.name ?? baseSymbol} · SPL token <span className="num">{shortAddr(token.address)}</span>
-        {token.gtVerified ? <span className="ml-1.5 rounded-[3px] border border-up/40 px-1 text-up">GT verified</span> : null}
+        {token.gtVerified ? <span className="ml-1.5 rounded border border-up/40 px-1 text-up">GT verified</span> : null}
       </div>
       <div className="num grid grid-cols-2 border-l border-t border-line text-[11px] sm:grid-cols-4">
         {cells.map((c) => (
           <div key={c.label} className="border-b border-r border-line px-2.5 py-2">
             <div className="text-mute">{c.label}</div>
-            <div className="mt-0.5 text-[13px]" style={{ color: c.color ?? "#15171c" }}>{c.value}</div>
+            <div className="mt-0.5 text-[13px]" style={{ color: c.color ?? "var(--ink)" }}>{c.value}</div>
           </div>
         ))}
       </div>
       {token.gtScoreDetails && (
         <div className="num mt-2.5 flex flex-wrap gap-1.5 text-[10.5px]">
           {Object.entries(token.gtScoreDetails).map(([k, v]) => (
-            <span key={k} className="rounded-[3px] bg-sunk px-1.5 py-0.5 text-mute">{k} <span className="text-ink">{Math.round(v)}</span></span>
+            <span key={k} className="rounded bg-sunk px-1.5 py-0.5 text-mute">{k} <span className="text-ink">{Math.round(v)}</span></span>
           ))}
         </div>
       )}
@@ -328,7 +328,7 @@ function TokenSafety({ token, loading, baseSymbol }: { token: TokenInfo | null; 
       {socials.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {socials.map((s) => (
-            <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-[4px] border border-line px-2 py-1 text-[11.5px] text-ink-2 hover:border-ink">{s.label} ↗</a>
+            <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-md border border-line px-2 py-1 text-[11.5px] text-ink-2 hover:border-ink">{s.label} ↗</a>
           ))}
         </div>
       )}

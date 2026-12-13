@@ -59,10 +59,10 @@ export function pricePath(p: { priceUsd: number; change: { m5: number; h1: numbe
 }
 
 export const TIER_COLOR: Record<string, string> = {
-  BREAKOUT: "#e4572e",
-  HEATING: "#b7790f",
-  WATCH: "#2f4fc4",
-  COOLING: "#8c9099",
+  BREAKOUT: "var(--tier-breakout)",
+  HEATING: "var(--tier-heating)",
+  WATCH: "var(--tier-watch)",
+  COOLING: "var(--tier-cooling)",
 };
 
 export const TIER_LABEL: Record<string, string> = {
@@ -72,5 +72,5 @@ export const TIER_LABEL: Record<string, string> = {
   COOLING: "Cooling",
 };
 
-export const UP = "#0b8f55";
-export const DOWN = "#d1342b";
+export const UP = "var(--up)";
+export const DOWN = "var(--down)";
