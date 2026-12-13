@@ -95,7 +95,7 @@ export default function Radar() {
 
         <Telemetry data={data} onPick={(addr) => setSelected(pools.find((p) => p.address === addr) ?? null)} />
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <BreakoutMap pools={pools} highlight={highlight} onHover={setHighlight} onPick={setSelected} loading={!data} />
           <DexMix data={data} />
         </div>

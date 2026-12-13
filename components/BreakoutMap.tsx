@@ -46,7 +46,7 @@ export default function BreakoutMap(props: {
   };
 
   return (
-    <section className="card p-4">
+    <section className="card min-w-0 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-sm font-semibold text-white">Breakout Map</div>
